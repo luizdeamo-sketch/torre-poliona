@@ -86,7 +86,7 @@ function materiaPrima() {
 }
 function faixaMaterial() {
   const pode = ['gestor', 'pcp'].includes(EU.perfil), r = materiaPrima();
-  const botao = pode ? `<button class="s" data-material>${r ? 'Atualizar' : 'Informar o saldo'}</button>` : '';
+  const botao = pode ? `<span class="bots"><button class="s" data-material>${r ? 'Atualizar' : 'Informar o saldo'}</button>${r ? '<button class="b" data-chegou>Chegou menos material</button>' : ''}</span>` : '';
   if (!r) return `<div class="material"><span><b>Matéria-prima</b> Informe quantas toneladas tem hoje e a Torre diz até que dia dá para rodar.</span>${botao}</div>`;
   const frase = r.acaba ? `<b class="ruim">Matéria-prima acaba ${r.acaba === hoje() ? 'hoje' : dCurto(r.acaba)}.</b> Faltam ${t1(r.falta)} para a fila inteira.` : `<b>Matéria-prima dá para a fila inteira.</b> A fila pede ${t1(r.total)}.`;
   const mix = FABRICA.mistura.map(([n, p]) => `${n} ${t1(r.total * p)}`).join(' · ');

@@ -1,6 +1,6 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-9';
-const NOVIDADES = { '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'] };
+const VERSAO = '20261217-10';
+const NOVIDADES = { '20261217-10': ['Novo botão Chegou menos material (na Fábrica): informe o que tem e o que vai chegar, e a Torre decide o que roda e o que espera, com a lista de clientes para avisar.', 'A máquina parou agora tem Desfazer.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>

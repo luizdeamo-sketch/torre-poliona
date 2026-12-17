@@ -16,7 +16,7 @@ function saidas(m) {
   return out;
 }
 
-function comDesfazer(itens, texto, mudar) {
+function comDesfazer(itens, texto, mudar, volta) {
   const antes = itens.map(i => [i.id, JSON.stringify(i)]);
   itens.forEach(mudar);
   salvar(); render();
@@ -26,6 +26,7 @@ function comDesfazer(itens, texto, mudar) {
   b.innerHTML = `<span>${esc(texto)}</span><button>Desfazer</button>`;
   b.querySelector('button').onclick = () => {
     for (const [id, s] of antes) { const k = DB.itens.findIndex(x => x.id === id); if (k >= 0) DB.itens[k] = JSON.parse(s); }
+    volta?.();
     b.remove(); salvar(); render();
   };
   document.body.appendChild(b);

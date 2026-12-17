@@ -336,3 +336,7 @@ details.grupo[open]>summary h3 span::after{content:"  −"}
   .tlp .trk i{top:4px}.tlp .trk s{top:5px}.tlp .trk u{top:3px}
   .lote{left:8px;right:8px;bottom:80px}
 }
+
+.material .bots{display:flex;gap:8px;flex-wrap:wrap}
+.material .bots .b{min-height:40px}
+.aviso.ok{background:#e3f1e7;color:#1b5e32}

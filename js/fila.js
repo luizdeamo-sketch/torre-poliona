@@ -243,10 +243,10 @@ function maquinaParou() {
   $('#paOk').onclick = () => {
     const p = plano(), motivo = $('#paMot').value;
     // as datas novas são contadas antes de marcar os dias parados, senão o empurrão conta em dobro
-    const novas = p.itens.map(i => [i, somaUteis(p.m, i.data, p.parados.length)]);
-    for (const [i, x] of novas) i.data = x;
-    for (const x of p.parados) DB.paradas.push({ id: uid(), diaTodo: true, data: x, maquina: p.m, motivo });
-    d.close(); salvar(); render(); toast('Fila da ' + p.m + ' mm reprogramada.');
+    const novas = new Map(p.itens.map(i => [i.id, somaUteis(p.m, i.data, p.parados.length)]));
+    const dias = p.parados.map(x => ({ id: uid(), diaTodo: true, data: x, maquina: p.m, motivo }));
+    d.close(); DB.paradas.push(...dias);
+    comDesfazer(p.itens, 'Fila da ' + p.m + ' mm reprogramada.', i => { i.data = novas.get(i.id); }, () => { const ids = new Set(dias.map(x => x.id)); DB.paradas = DB.paradas.filter(x => !ids.has(x.id)); });
   };
   ver(); d.showModal();
 }
@@ -372,6 +372,7 @@ TELAS.fabrica = el => {
   on('[data-baixa]', x => x.onclick = () => darBaixa(x.dataset.baixa));
   on('[data-novo]', x => x.onclick = novoPedido);
   on('[data-material]', x => x.onclick = editarMaterial);
+  on('[data-chegou]', x => x.onclick = chegouMenosMaterial);
   on('[data-apara]', x => x.onclick = () => organizarDia(m, x.dataset.apara));
   on('[data-cortado]', x => x.onclick = () => cortado(x.dataset.cortado));
   on('[data-parou]', x => x.onclick = maquinaParou);
