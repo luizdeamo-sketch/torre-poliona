@@ -124,7 +124,7 @@ TELAS.producao = el => {
     const rodando = DB.itens.filter(i => i.maquina === m && i.status === 'processo' && i.kgFeito);
     const prd = fim.length || (D === hoje() && rodando.length) ? soma(fim, i => i.kgBoa) + (D === hoje() ? soma(rodando, i => i.kgFeito) : 0) : null;
     const ref = fim.length ? soma(fim, i => i.refugo) : null;
-    const par = DB.paradas.filter(p => p.data === D && p.maquina === m);
+    const par = DB.paradas.filter(p => p.data === D && p.maquina === m && !p.diaTodo);
     const cump = prd != null && prog ? prd / prog * 100 : null;
     const meta = DB.config.maquinas[m].meta;
     let sem = '';

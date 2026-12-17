@@ -1,11 +1,11 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-3';
-const NOVIDADES = { '20261217-3': ['Visual novo: a ordem que está rodando fica em destaque, com o percentual grande, e os botões ficaram maiores para usar no celular.'] };
+const VERSAO = '20261217-4';
+const NOVIDADES = { '20261217-4': ['Chegou a Programação, no lugar do Trello: uma coluna por dia e por máquina.', 'Para criar uma ordem, digite no pé do dia: 4x100x8 50 Big Cores 178874 e aperte Enter.', 'Arraste o cartão para mudar o dia ou a ordem, e clique no círculo quando estiver feito. O total de kg do dia soma sozinho.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>A fábrica inteira numa tela. <em>Poliona não te deixa na mão.</em></h1>
     <p>Esta é a Torre de Controle - Poliona: o lugar onde o pedido que o comercial fechou, a bobina que sai da 75 ou da 120 e o dinheiro que entra no caixa são a mesma história. Ela nasce do jeito que a fábrica já trabalha nos dois quadros do Trello, e acrescenta o que o Trello não faz: somar os kg, medir refugo e parada, calcular prazo, margem e caixa.</p>
-    <button class="b" onclick="location.hash='producao'">Abrir a produção do dia</button></div>
+    <button class="b" onclick="location.hash=PERFIS[EU.perfil][1]">Começar</button></div>
   <h2>Como a torre foi montada na Poliona (método Capacity Case)</h2>
   <div class="tres">
     <div class="caixa"><b>1. Lê</b><p>Os quadros 75 MM e 120 mm: medida da bobina, kg, quantidade, cliente, nº do pedido, dia programado, etiqueta financeira e o que a produção já marcou como feito.</p></div>
@@ -14,8 +14,8 @@ TELAS.apresentacao = el => {
   </div>
   <h2>Como se usa no dia a dia</h2>
   <div class="tres">
-    <div class="caixa"><b>PCP</b><p>Cadastra a ordem com máquina e dia. A torre sugere a máquina com menor carga e avisa quando há sobrecarga em Capacidade x Demanda.</p></div>
-    <div class="caixa"><b>Produção</b><p>Abre Produção do dia, escolhe a máquina, clica em Iniciar, aponta os kg e conclui informando quantidade boa e refugo. Paradas e kg por hora ficam nos botões de cima.</p></div>
+    <div class="caixa"><b>PCP</b><p>Trabalha na Programação, que substitui o Trello: digita a ordem no pé do dia, arrasta para reprogramar e vê o total de kg de cada dia. A torre avisa quando há sobrecarga em Capacidade x Demanda.</p></div>
+    <div class="caixa"><b>Produção</b><p>Vê a fila da máquina na Programação e clica no círculo quando a ordem fica pronta. Na Produção do dia aponta os kg, a quantidade boa e o refugo. Paradas e kg por hora ficam nos botões de cima.</p></div>
     <div class="caixa"><b>Comercial</b><p>Informa valor, data prometida, faturamento e entrega real. Lead time, OTIF, ticket e rankings saem daí.</p></div>
     <div class="caixa"><b>Financeiro e diretoria</b><p>Lança caixa, contas futuras, DRE do mês e saldos do balanço. O alerta aparece se o caixa projetado ficar negativo.</p></div>
   </div>
@@ -51,7 +51,7 @@ function importarTrello(b, maquina) {
     const feito = c.dueComplete || /conclu/i.test(listas[c.idList]?.name || '');
     const dia = c.due ? c.due.slice(0, 10) : '';
     const base = {
-      ...t, maquina, trello: c.id, obs: c.name,
+      ...t, maquina, trello: c.id, obs: c.name, pos: c.pos,
       etiqueta: (c.idLabels || []).map(id => COR_ETIQUETA[cores[id]]).find(Boolean) || '',
       dataPedido: new Date(parseInt(c.id.slice(0, 8), 16) * 1000).toISOString().slice(0, 10)
     };

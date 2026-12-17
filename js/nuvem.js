@@ -10,10 +10,10 @@ let fila = Promise.resolve();
 const LISTAS = ['itens', 'clientes', 'horas', 'paradas', 'devolucoes', 'lancamentos', 'contas'];
 const MAPAS = ['dre', 'balanco', 'caixaPassado', 'produtos'];
 const PERFIS = {
-  gestor: ['apresentacao', 'producao', 'comercial', 'financeiro', 'dados', 'pessoas', 'sugestoes'],
-  pcp: ['apresentacao', 'producao', 'comercial', 'dados', 'sugestoes'],
-  producao: ['apresentacao', 'producao', 'sugestoes'],
-  comercial: ['apresentacao', 'producao', 'comercial', 'sugestoes'],
+  gestor: ['apresentacao', 'programacao', 'producao', 'comercial', 'financeiro', 'dados', 'pessoas', 'sugestoes'],
+  pcp: ['apresentacao', 'programacao', 'producao', 'comercial', 'dados', 'sugestoes'],
+  producao: ['apresentacao', 'programacao', 'producao', 'sugestoes'],
+  comercial: ['apresentacao', 'programacao', 'producao', 'comercial', 'sugestoes'],
   financeiro: ['apresentacao', 'financeiro', 'sugestoes']
 };
 const NOME_PERFIL = { gestor: 'Gestor (vê tudo)', pcp: 'PCP', producao: 'Produção', comercial: 'Comercial', financeiro: 'Financeiro' };
@@ -80,10 +80,13 @@ async function enviar() {
   }
 }
 async function atualizarDaNuvem() {
-  if (!EU || document.hidden || $('#dlg').open || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
-  fila = fila.then(async () => { await carregar(); if (!$('#dlg').open) render(); }).catch(() => { });
+  if (!EU || document.hidden || Fila.arrastando || $('#dlg').open || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  fila = fila.then(async () => {
+    await carregar();
+    if (!$('#dlg').open && !Fila.arrastando && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) render();
+  }).catch(() => { });
 }
-setInterval(atualizarDaNuvem, 30e3);
+setInterval(atualizarDaNuvem, 12e3);
 document.addEventListener('visibilitychange', atualizarDaNuvem);
 
 function telaLogin(primeiro = false, aviso = '') {
