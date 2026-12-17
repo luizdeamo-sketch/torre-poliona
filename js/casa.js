@@ -1,6 +1,6 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-11';
-const NOVIDADES = { '20261217-11': ['A Fábrica mostra dois números por máquina: o que ela roda hoje, com a resina que tem, e o que aguenta no papel. Se a folga for grande, diz quando a fila acabaria com resina de sobra.'] };
+const VERSAO = '20261217-12';
+const NOVIDADES = { '20261217-12': ['Minha máquina: botão +1 bobina. Um toque a cada bobina que sai, a tela conta quantas já foram, com Desfazer para o toque errado.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>

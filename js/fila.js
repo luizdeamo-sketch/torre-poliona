@@ -440,16 +440,16 @@ TELAS.maquina = el => {
       <div class="medida">${esc(produtoDe(agora).replace(/^Lona /, ''))}</div>
       <div class="quem">${esc(agora.cliente || 'sem cliente')}${agora.pedido ? ' · ' + esc(agora.pedido) : ''}</div>
       <div class="quanto">${agora.bobinas ? `<b>${fmt(agora.bobinas)}</b> bobinas · ` : ''}<b>${kg(kgProg(agora))}</b></div>
-      ${roda ? `<span class="trilho"><i style="width:${p}%"></i></span><div class="quanto">${kg(agora.kgFeito || 0)} feitos</div>` : ''}
+      ${roda ? `<span class="trilho"><i style="width:${p}%"></i></span><div class="quanto">${kg(agora.kgFeito || 0)} feitos${agora.kgBobina ? ` · ${fmt(Math.floor((agora.kgFeito || 0) / agora.kgBobina))}${agora.bobinas ? ' de ' + fmt(agora.bobinas) : ''} bobinas` : ''}</div>` : ''}
       ${agora.obs && !agora.trello ? `<div class="quem">${esc(agora.obs)}</div>` : ''}
-      <div class="grandes">${roda ? `<button class="b" data-ac="baixa">Pronta</button><button class="s" data-ac="apontar">Apontar kg</button>` : `<button class="b" data-ac="comecar">Começar</button><button class="s" data-ac="baixa">Já está pronta</button>`}<button class="s" data-ac="parou">Parou</button></div>
+      <div class="grandes">${roda ? `${agora.kgBobina ? '<button class="b" data-ac="bobina">+1 bobina</button>' : ''}<button class="b" data-ac="baixa">Pronta</button><button class="s" data-ac="apontar">Apontar kg</button>` : `<button class="b" data-ac="comecar">Começar</button><button class="s" data-ac="baixa">Já está pronta</button>`}<button class="s" data-ac="parou">Parou</button></div>
     </div>` : '<div class="vazio">Nada programado nesta máquina.</div>'}
     ${depois.length ? `<div class="fila-op"><h2>Depois</h2><div class="depois">${depois.map((i, n) => `<button data-abrir="${i.id}"><i>${n + 1}</i><span><b>${esc(produtoDe(i).replace(/^Lona /, ''))}</b><small>${esc(i.cliente || 'sem cliente')} · ${dCurto(i.data)}</small></span><em>${kg(kgProg(i))}</em></button>`).join('')}</div></div>` : ''}
   </div>`;
   el.querySelectorAll('[data-maq]').forEach(x => x.onclick = () => escolherMaq(x.dataset.maq));
   el.querySelectorAll('[data-abrir]').forEach(x => x.onclick = () => abrirFicha(x.dataset.abrir));
   el.querySelectorAll('.grandes [data-ac]').forEach(x => x.onclick = () => ({
-    comecar: () => comecar(agora.id), baixa: () => darBaixa(agora.id), apontar: () => apontar(agora.id),
+    comecar: () => comecar(agora.id), bobina: () => maisUmaBobina(agora.id), baixa: () => darBaixa(agora.id), apontar: () => apontar(agora.id),
     parou: () => { Prod.data = h; Prod.maq = m; novaParada(); }
   })[x.dataset.ac]());
 };

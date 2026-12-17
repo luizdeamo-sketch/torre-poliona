@@ -50,6 +50,12 @@ function iniciar(id) {
     { dataInicio: Prod.data, horaInicio: new Date().toTimeString().slice(0, 5) },
     o => Object.assign(acharItem(id), o, { status: 'processo' }));
 }
+// Um toque por bobina que sai da máquina; o Desfazer cobre o toque errado.
+function maisUmaBobina(id) {
+  const i = acharItem(id);
+  if (!i?.kgBobina) return;
+  comDesfazer([i], `+1 bobina (${fmt(Math.floor(((i.kgFeito || 0) + i.kgBobina) / i.kgBobina))}${i.bobinas ? ' de ' + fmt(i.bobinas) : ''}).`, x => { x.kgFeito = (x.kgFeito || 0) + x.kgBobina; });
+}
 function apontar(id) {
   const i = acharItem(id);
   formulario('Apontar produção', [['kgFeito', 'Quantidade já produzida (kg)', 'number'], ['paradaMotivo', 'Parada atual: motivo (vazio = rodando)']], i, o => Object.assign(i, o));
