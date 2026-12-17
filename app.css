@@ -272,3 +272,7 @@ table.prev input,table.prev select{width:auto;text-align:left;min-width:0;max-wi
 .trocas span.ruim{color:var(--verm);font-weight:600}
 .trocas .s{min-height:36px;font-size:12px;border-radius:999px;padding:0 12px}
 .est.cor{color:var(--ambar)}
+
+.est.agenda{color:#2563b0}
+.placa .sub+.sub{font-size:13px;opacity:.85}
+.lote{flex-wrap:wrap}

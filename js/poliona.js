@@ -1,4 +1,4 @@
-// Regras da fábrica da Poliona, explicadas pelo Guilherme em áudio em 17/12/2026:
+// Regras da fábrica da Poliona, explicadas pelo Rafael, da Poliona, em áudio em 17/12/2026:
 // faixa de cada extrusora, troca de cor e de largura (apara), setor de corte, título descontado e matéria-prima.
 const FABRICA = {
   '75': { kgh: 120, minTrocaCor: 1000, faixa: 'de 2 m com 4 kg até 4 m com 20 kg' },
@@ -100,4 +100,38 @@ function editarMaterial() {
     const chegadas = [0, 1, 2].filter(n => o['d' + n] && o['t' + n] > 0).map(n => ({ data: o['d' + n], kg: o['t' + n] * 1000 }));
     DB.config.material = { kg: o.t * 1000, em: hoje(), chegadas };
   }, '<p class="nota">Some resinas, pigmento e dessecante. As chegadas são o que já está comprado, com o dia em que entra.</p>');
+}
+
+// ---------- pedidos que o cliente agendou ----------
+// `agendado` = dia em que o cliente quer receber ('' = marcado que não é agendado). Sem marcação, vale o que o cartão diz por escrito.
+const MESES_AG = ['JANEIRO', 'FEVEREIRO', 'MAR', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
+function dataAgendada(i) {
+  if (i.agendado !== undefined) return i.agendado;
+  const m = ((i.obs || '') + ' ' + (i.cliente || '')).toUpperCase().match(/\b(?:ENVIAR|ENTREGA|ENTREGAR|AGENDAD[OA])\s+(?:S[OÓ]\s+)?(?:EM\s+|PARA\s+)?(JANEIRO|FEVEREIRO|MAR[CÇ]O|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\b/);
+  if (!m) return '';
+  const mes = MESES_AG.findIndex(x => m[1].startsWith(x)), base = i.dataPedido || hoje();
+  let ano = +base.slice(0, 4);
+  if (mes + 1 < +base.slice(5, 7)) ano++;
+  let d = `${ano}-${String(mes + 1).padStart(2, '0')}-01`;
+  while (!diaUtil(i.maquina, d) || d.endsWith('-01-01')) d = somaDias(d, 1);
+  return d;
+}
+// agendada vale até o dia do cliente; passou dele sem sair, é atraso
+const agendada = i => aberta(i) && dataAgendada(i) >= hoje();
+const atrasada = i => aberta(i) && !!i.data && i.data < hoje() && !agendada(i);
+// Roda tudo na ordem em que está programado, no ritmo da máquina, e devolve os kg agendados que terminariam depois do dia do cliente.
+function agendadasEmRisco(m) {
+  const cap = capacidade(m), h = hoje();
+  const l = DB.itens.filter(i => i.maquina === m && aberta(i) && i.data).sort((a, b) => a.data.localeCompare(b.data) || porPos(a, b));
+  if (!cap || !l.some(agendada)) return 0;
+  let risco = 0, d = h, resta = diaUtil(m, d) ? cap.kg : 0;
+  for (const i of l) {
+    let k = kgProg(i) || 0;
+    for (let v = 0; v < 800 && (k > 0 || d < i.data); v++) {
+      if (d >= i.data && resta > 0) { const f = Math.min(k, resta); k -= f; resta -= f; if (k <= 0) break; }
+      d = somaDias(d, 1); resta = diaUtil(m, d) ? cap.kg : 0;
+    }
+    if (agendada(i) && d > dataAgendada(i)) risco += kgProg(i) || 0;
+  }
+  return Math.round(risco);
 }

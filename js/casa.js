@@ -1,6 +1,6 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-7';
-const NOVIDADES = { '20261217-7': ['Matéria-prima: informe o saldo e o que está para chegar, e a Torre diz até que dia dá para rodar.', 'Cada dia mostra as trocas de cor e de largura, com um botão que organiza a fila para gerar menos apara.', 'O pedido novo avisa quando a bobina não é daquela máquina e quando a cor não atinge o mínimo para a troca.', 'Pedido que passa pelo corte só fica pronto depois de sair do corte.', 'As previsões contam de segunda a sexta.'] };
+const VERSAO = '20261217-8';
+const NOVIDADES = { '20261217-8': ['Pedido que o cliente agendou ficou separado da fila: a máquina mostra até quando vai a fila e, à parte, o que está agendado.', 'Para marcar, abra a ordem (ou selecione várias) e informe o dia em que o cliente quer receber.', 'A Torre avisa se algum pedido agendado não vai ficar pronto no dia combinado.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>
