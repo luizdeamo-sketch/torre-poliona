@@ -24,7 +24,7 @@ function paraLinhas() {
   for (const c of LISTAS) for (const x of DB[c]) o[c + ':' + x.id] = { colecao: c, dados: x };
   for (const c of MAPAS) for (const k in DB[c]) o[c + ':' + k] = { colecao: c, dados: DB[c][k] };
   for (const m in DB.config.maquinas) o['maquina:' + m] = { colecao: 'maquina', dados: DB.config.maquinas[m] };
-  o['periodo:geral'] = { colecao: 'periodo', dados: { periodoIni: DB.config.periodoIni, periodoFim: DB.config.periodoFim } };
+  o['periodo:geral'] = { colecao: 'periodo', dados: { periodoIni: DB.config.periodoIni, periodoFim: DB.config.periodoFim, material: DB.config.material ?? null } };
   o['caixa:geral'] = { colecao: 'caixa', dados: { saldoAtual: DB.config.saldoAtual, saldoInicial: DB.config.saldoInicial } };
   return o;
 }

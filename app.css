@@ -263,3 +263,12 @@ table.prev input,table.prev select{width:auto;text-align:left;min-width:0;max-wi
   .lin .etq{display:none}
   .table.prev th,.table.prev td{padding:6px 3px}
 }
+
+.material{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border-radius:18px;padding:12px 18px;margin-bottom:12px;font-size:14px}
+.material span{flex:1 1 260px}
+.material small{display:block;color:var(--suave);font-size:12px;margin-top:3px}
+.material.alerta{background:#fbdedb}
+.trocas{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding:0 16px 10px;background:var(--claro);font-size:12px;color:var(--suave)}
+.trocas span.ruim{color:var(--verm);font-weight:600}
+.trocas .s{min-height:36px;font-size:12px;border-radius:999px;padding:0 12px}
+.est.cor{color:var(--ambar)}

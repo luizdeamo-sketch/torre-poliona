@@ -1,6 +1,6 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-6';
-const NOVIDADES = { '20261217-6': ['O sistema foi refeito. A tela Fábrica diz até que dia cada máquina está vendida e em que dia um pedido novo cabe.', 'Pedidos mostra o pedido inteiro de cada cliente: quanto já saiu e quando termina.', 'Na fábrica, Minha máquina mostra no celular o que rodar agora. Quando ficou pronto, é um toque em Pronta.', 'Máquina parou? Um botão empurra a fila e diz quais clientes avisar.'] };
+const VERSAO = '20261217-7';
+const NOVIDADES = { '20261217-7': ['Matéria-prima: informe o saldo e o que está para chegar, e a Torre diz até que dia dá para rodar.', 'Cada dia mostra as trocas de cor e de largura, com um botão que organiza a fila para gerar menos apara.', 'O pedido novo avisa quando a bobina não é daquela máquina e quando a cor não atinge o mínimo para a troca.', 'Pedido que passa pelo corte só fica pronto depois de sair do corte.', 'As previsões contam de segunda a sexta.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>
@@ -21,7 +21,7 @@ TELAS.apresentacao = el => {
   </div>
   <h2>O que está sendo construído</h2>
   <div class="caixa">Versão nova toda segunda-feira. As pessoas mandam sugestões de segunda a quarta, temos a reunião na quinta, trabalhamos na quinta e na sexta, e a melhoria sai na segunda. O que impede usar o sistema é urgente e se resolve em até 48 horas. Cada pessoa entra com o seu login e vê o que é da sua função.</div>
-  <p class="nota">Nenhum número desta torre é de exemplo. As previsões usam o ritmo dos dias já produzidos e trabalham de segunda a sábado, fora folgas e feriados marcados. Método Torre de Controle · Capacity Case · capacitycase.com.br</p>`;
+  <p class="nota">Nenhum número desta torre é de exemplo. As previsões usam o ritmo dos dias já produzidos e contam de segunda a sexta, em dois turnos, fora folgas e feriados marcados. Método Torre de Controle · Capacity Case · capacitycase.com.br</p>`;
 };
 
 // ---------- Importação do Trello (arquivo JSON exportado pelo próprio Trello) ----------

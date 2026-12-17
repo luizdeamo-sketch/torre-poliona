@@ -1,5 +1,5 @@
 // Fábrica, Pedidos e Minha máquina. A pergunta que o sistema responde: quando fica pronto e se cabe na máquina.
-// Tudo sai das mesmas ordens (DB.itens) e dos dias parados (DB.paradas com diaTodo).
+// Tudo sai das mesmas ordens (DB.itens) e dos dias parados (DB.paradas com diaTodo). Desenho do conselho de 17/12/2026.
 const Fila = { maq: localStorage.getItem(CHAVE + '-maq') || '120', filtro: '', dia: '', busca: '', sel: new Set(), arrastando: null, ped: 'abertos', pedBusca: '', aberto: '' };
 const MAQS = ['75', '120'];
 const COR_ETQ = { 'À vista - pago': '#7b4bb3', 'A receber': '#2563b0', 'Cresol': '#e0a800', 'Gold': '#c9372c', 'Firenze': '#2f8f4e', 'OUB': '#1c1917' };
@@ -19,10 +19,11 @@ function capacidade(m) {
   const corte = somaDias(hoje(), -90);
   const feitas = DB.itens.filter(i => i.maquina === m && i.status === 'produzido' && i.dataFim >= corte && i.dataFim <= hoje());
   const n = new Set(feitas.map(i => i.dataFim)).size;
-  return n >= 5 ? { kg: Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)) / n), origem: `ritmo real dos últimos ${n} dias de produção` } : null;
+  return n >= 5 ? { kg: Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)) / n), origem: `média do que foi marcado como pronto em ${n} dias de produção` } : null;
 }
 const diaParado = (m, d) => DB.paradas.find(p => p.diaTodo && p.maquina === m && p.data === d);
-const diaUtil = (m, d) => new Date(d + 'T12:00').getDay() !== 0 && !diaParado(m, d);
+// dois turnos, de segunda a sexta
+const diaUtil = (m, d) => new Date(d + 'T12:00').getDay() % 6 !== 0 && !diaParado(m, d);
 function somaUteis(m, d, n) {
   let x = d;
   for (let k = 0, v = 0; k < n && v < 400; v++) { x = somaDias(x, 1); if (diaUtil(m, x)) k++; }
@@ -55,10 +56,12 @@ function previsao(m, kgNovo = 0, extra = {}, menos = null) {
   return { cap, total, fim, entra };
 }
 function maquinaPara(t) {
+  const fixa = maquinaObrigatoria(t);
+  if (fixa) return fixa;
   const iguais = DB.itens.filter(i => i.largura === t.largura && i.kgBobina === t.kgBobina);
   const n = m => iguais.filter(i => i.maquina === m).length;
   if (n('75') !== n('120')) return n('75') > n('120') ? '75' : '120';
-  return t.largura > 4.5 || t.kgBobina >= 25 ? '120' : '75';
+  return '75';
 }
 
 // ---------- ações sobre uma ordem ----------
@@ -107,6 +110,7 @@ function abrirFicha(id) {
     <div class="id">Pedido ${esc(i.pedido || 'sem nº')} · ${i.maquina} mm · ${i.status === 'produzido' ? 'produzida em ' + dBR(i.dataFim) : i.data ? 'programada para ' + dCurto(i.data) : 'sem data'}</div>
     <h1>${esc(produtoDe(i))}</h1>
     <div>${esc(i.cliente || 'sem cliente')}${i.bobinas ? ` · ${fmt(i.bobinas)} bobinas` : ''} · ${kg(kgProg(i))}</div>
+    ${tituloDescontado(i) ? '<div class="aviso">Título já descontado com a Gold: este pedido tem de ser entregue.</div>' : ''}
     ${i.obs ? `<p class="nota">${esc(i.obs)}</p>` : ''}
     ${prog && aberta(i) ? `<h2>Passar para</h2><div class="opc">${opcoes}<label class="c">Outro dia<input type="date" value="${esc(i.data || '')}"></label></div>` : ''}
     ${prog ? `<h2>Etiqueta</h2><div class="opc">${ETIQUETAS.map(e => `<button data-etq="${esc(e)}" class="${(i.etiqueta || '') === e ? 'on' : ''}">${e ? `<i style="background:${COR_ETQ[e]}"></i>${esc(e)}` : 'Sem etiqueta'}</button>`).join('')}</div>` : ''}
@@ -114,6 +118,8 @@ function abrirFicha(id) {
       ${i.status === 'entrar' ? '<button data-ac="comecar">Começou a rodar</button>' : ''}
       ${i.status === 'processo' ? '<button data-ac="apontar">Apontar kg</button>' : ''}
       ${aberta(i) ? '<button data-ac="baixa">Está pronta</button>' : '<button data-ac="corrigir">Corrigir kg e refugo</button><button data-ac="reabrir">Reabrir</button>'}
+      ${esperaCorte(i) ? '<button data-ac="cortado">Saiu do corte</button>' : ''}
+      <button data-ac="corte" class="${temCorte(i) ? 'on' : ''}">${temCorte(i) ? 'Passa pelo corte ✓' : 'Marcar que passa pelo corte'}</button>
     </div>
     ${prog ? `<h2>Mais</h2><div class="opc"><button data-ac="maquina">Passar para a ${outra} mm</button><button data-ac="copiar">Duplicar</button><button data-ac="editar">Editar tudo</button><button data-ac="excluir">Excluir</button></div>` : ''}
     <div class="rod"><button class="s" data-ac="fechar">Fechar</button></div></div>`;
@@ -123,7 +129,8 @@ function abrirFicha(id) {
     d.close();
     if (b.dataset.dia) { moverPara(id, i.maquina, b.dataset.dia); return toast('Programada para ' + dCurto(b.dataset.dia)); }
     ({
-      comecar: () => comecar(id), apontar: () => apontar(id), baixa: () => darBaixa(id),
+      comecar: () => comecar(id), apontar: () => apontar(id), baixa: () => darBaixa(id), cortado: () => cortado(id),
+      corte: () => { i.corte = !temCorte(i); salvar(); render(); abrirFicha(id); },
       corrigir: () => { Prod.data = i.dataFim || hoje(); concluir(id); },
       reabrir: () => { Object.assign(i, { status: i.dataInicio ? 'processo' : 'entrar', dataFim: '', horaFim: '' }); delete i.kgBoa; delete i.refugo; salvar(); render(); },
       editar: () => editarItem(id), excluir: () => excluirItem(id),
@@ -152,12 +159,23 @@ function novoPedido() {
     </div>
     <div id="npPrev"></div>
     <div class="rod"><button class="s" data-fechar>Cancelar</button><button class="b" id="npOk" disabled>Programar</button></div></div>`;
+  const avisos = () => {
+    const a = [], cores = {};
+    for (const t of itens) if (!t.erro) {
+      const fixa = maquinaObrigatoria(t);
+      if (fixa && fixa !== t.maquina) a.push(`${t.produto.replace(/^Lona /, '')} é bobina da ${fixa} mm. A ${t.maquina} faz ${FABRICA[t.maquina].faixa}.`);
+      const c = corDe(t);
+      if (c !== 'Preta') { const k = c + '|' + t.maquina; cores[k] = (cores[k] || 0) + t.kgBobina * t.bobinas; }
+    }
+    for (const k in cores) { const [c, m] = k.split('|'); if (cores[k] < FABRICA[m].minTrocaCor) a.push(`${c}: ${t1(cores[k])}. O mínimo para trocar de cor na ${m} mm é ${t1(FABRICA[m].minTrocaCor)} (a limpeza gasta cerca de 1 hora e 300 a 400 kg de apara).`); }
+    return a.map(x => `<div class="aviso">${esc(x)}</div>`).join('');
+  };
   const desenhar = () => {
     const prev = $('#npPrev');
     prev.innerHTML = itens.length ? `<table class="prev"><thead><tr><th>Item</th><th>Máquina</th><th>Dia</th></tr></thead><tbody>${itens.map((t, n) => t.erro
       ? `<tr><td colspan="3" class="ruim">Não entendi "${esc(t.erro)}". Escreva assim: 4x100x8 50</td></tr>`
       : `<tr><td><b>${esc(t.produto.replace(/^Lona /, ''))}</b><br>${fmt(t.bobinas)} bob. · ${kg(t.kgBobina * t.bobinas)}</td><td><select data-m="${n}">${MAQS.map(m => `<option ${m === t.maquina ? 'selected' : ''} value="${m}">${m} mm</option>`).join('')}</select></td><td><input type="date" data-d="${n}" value="${t.data}"></td></tr>`).join('')}</tbody></table>
-      <p class="nota">Máquina pelo histórico dessa medida. Dia: o primeiro em que cabe, depois do que já está programado. Pode trocar.</p>` : '';
+      ${avisos()}<p class="nota">Máquina pela largura e pelo peso da bobina. Dia: o primeiro em que cabe, depois do que já está programado. Pode trocar.</p>` : '';
     prev.querySelectorAll('[data-m]').forEach(s => s.onchange = () => { itens[s.dataset.m].maquina = s.value; itens[s.dataset.m].manualM = true; calcular(); });
     prev.querySelectorAll('[data-d]').forEach(s => s.onchange = () => { itens[s.dataset.d].data = s.value; itens[s.dataset.d].manualD = true; });
     $('#npOk').disabled = !itens.length || itens.some(t => t.erro);
@@ -245,13 +263,13 @@ function reguaDias(m, ab) {
     o += `<button class="d ${cls} ${d === Fila.dia ? 'on' : ''}" data-dia="${d}" title="${par ? esc(par.motivo) : ''}">
       <span>${semana(d)}</span><b>${dBR(d).slice(0, 5)}</b>
       <span class="niv"><i style="height:${Math.min(100, q ?? (v ? 50 : 0))}%"></i></span>
-      <em>${v ? t1(v) : par ? esc(par.motivo) : util ? 'livre' : 'dom'}</em><small>${v && q != null ? q + '%' : '&nbsp;'}</small></button>`;
+      <em>${v ? t1(v) : par ? esc(par.motivo) : util ? 'livre' : semana(d)}</em><small>${v && q != null ? q + '%' : '&nbsp;'}</small></button>`;
   }
   return `<div class="regua">${o}</div>`;
 }
 function linhaOrdem(i) {
   const h = hoje(), atraso = aberta(i) && i.data && i.data < h ? dias(i.data, h) : 0;
-  const est = i.status === 'produzido' ? '<span class="est feita">Pronta</span>' : i.status === 'processo' ? '<span class="est roda">Rodando</span>' : atraso ? `<span class="est ruim">${atraso} ${atraso === 1 ? 'dia' : 'dias'} atrás</span>` : /prioridade/i.test(i.obs || '') ? '<span class="est ruim">Prioridade</span>' : '';
+  const est = esperaCorte(i) ? '<span class="est roda">No corte</span>' : i.status === 'produzido' ? '<span class="est feita">Pronta</span>' : i.status === 'processo' ? '<span class="est roda">Rodando</span>' : atraso ? `<span class="est ruim">${atraso} ${atraso === 1 ? 'dia' : 'dias'} atrás</span>` : tituloDescontado(i) ? '<span class="est ruim">Título descontado</span>' : /prioridade/i.test(i.obs || '') ? '<span class="est ruim">Prioridade</span>' : corDe(i) !== 'Preta' ? `<span class="est cor">${corDe(i)}</span>` : '';
   return `<div class="lin ${i.status}" data-id="${i.id}" ${podeProgramar() && aberta(i) ? 'draggable="true"' : ''}>
     ${podeProgramar() && aberta(i) ? `<label class="sel"><input type="checkbox" data-sel="${i.id}" ${Fila.sel.has(i.id) ? 'checked' : ''} aria-label="Selecionar"></label>` : '<span class="sel"></span>'}
     <button class="abre" data-abrir="${i.id}">
@@ -263,7 +281,7 @@ function linhaOrdem(i) {
       <span class="etq">${i.etiqueta ? `<i style="background:${COR_ETQ[i.etiqueta]}"></i>${esc(i.etiqueta)}` : ''}</span>
       ${est || '<span></span>'}
     </button>
-    ${aberta(i) ? `<button class="pronta" data-baixa="${i.id}">Pronta</button>` : '<span></span>'}
+    ${aberta(i) ? `<button class="pronta" data-baixa="${i.id}">Pronta</button>` : esperaCorte(i) ? `<button class="pronta" data-cortado="${i.id}">Saiu do corte</button>` : '<span></span>'}
   </div>`;
 }
 function resumoDoDia(m, D, lista) {
@@ -291,6 +309,7 @@ TELAS.fabrica = el => {
   else if (Fila.dia) lista = daMaq.filter(i => aberta(i) ? i.data === Fila.dia || (Fila.dia === h && i.data && i.data < h) : (i.dataFim || i.data) === Fila.dia);
   else if (Fila.filtro === 'atrasadas') lista = atras;
   else if (Fila.filtro === 'semdata') lista = semData;
+  else if (Fila.filtro === 'corte') lista = daMaq.filter(esperaCorte);
   else if (Fila.filtro === 'estourados') lista = ab.filter(i => estour.includes(i.data < h ? h : i.data));
   const grupos = {};
   for (const i of lista) { const g = !i.data && aberta(i) ? 'z' : aberta(i) && i.data < h ? '0' : (aberta(i) ? i.data : i.dataFim || i.data || 'z'); (grupos[g] ||= []).push(i); }
@@ -305,11 +324,13 @@ TELAS.fabrica = el => {
       tit = (g === h ? 'Hoje, ' : g === somaDias(h, 1) ? 'Amanhã, ' : '') + dCurto(g);
       if (cap && g >= h && !q) { const p = Math.round((c[g] || 0) / cap.kg * 100); if (p) { info += ` · ${p}% da máquina`; cls = p > 100 ? 'ruim' : p >= 85 ? 'quase' : ''; } }
     }
-    return `<section class="grupo"><h3 class="${cls}" ${/^\d{4}/.test(g) && g >= h ? `data-solta="${g}"` : ''}><span>${tit}</span><small>${info}</small></h3>${l.map(linhaOrdem).join('')}</section>`;
+    const dia = /^\d{4}/.test(g) && g >= h;
+    return `<section class="grupo"><h3 class="${cls}" ${dia ? `data-solta="${g}"` : ''}><span>${tit}</span><small>${info}</small></h3>${dia && !q && !Fila.filtro ? avisoTrocas(m, g, DB.itens.filter(i => i.maquina === m && aberta(i) && i.data === g)) : ''}${l.map(linhaOrdem).join('')}</section>`;
   }).join('');
 
   el.innerHTML = `<div class="placas">${MAQS.map(placaMaquina).join('')}</div>
-    <div class="chips">${chip('', 'em aberto', ab.length)}${chip('atrasadas', 'passaram do dia', atras.length, atras.length ? 'ruim' : '')}${chip('semdata', 'sem data', semData.length)}${chip('estourados', estour.length === 1 ? 'dia não cabe' : 'dias não cabem', estour.length, estour.length ? 'ruim' : '')}<span class="chip fixo"><b>${t1(soma(sete, i => i.kgBoa ?? kgProg(i)))}</b>prontas em 7 dias</span></div>
+    <div class="chips">${chip('', 'em aberto', ab.length)}${chip('atrasadas', 'passaram do dia', atras.length, atras.length ? 'ruim' : '')}${chip('semdata', 'sem data', semData.length)}${chip('estourados', estour.length === 1 ? 'dia não cabe' : 'dias não cabem', estour.length, estour.length ? 'ruim' : '')}${daMaq.some(esperaCorte) ? chip('corte', 'no corte', daMaq.filter(esperaCorte).length) : ''}<span class="chip fixo"><b>${t1(soma(sete, i => i.kgBoa ?? kgProg(i)))}</b>prontas em 7 dias</span></div>
+    ${faixaMaterial()}
     ${reguaDias(m, ab)}
     ${cap ? `<p class="nota legenda">Cada barra é o que está programado no dia contra o que a ${m} mm faz por dia (${t1(cap.kg)}, ${cap.origem}). O que passa de 100% escorre para os dias seguintes. Toque num dia para ver só ele.</p>` : ''}
     <div class="barra acao">
@@ -331,6 +352,9 @@ TELAS.fabrica = el => {
   on('[data-abrir]', x => x.onclick = () => abrirFicha(x.dataset.abrir));
   on('[data-baixa]', x => x.onclick = () => darBaixa(x.dataset.baixa));
   on('[data-novo]', x => x.onclick = novoPedido);
+  on('[data-material]', x => x.onclick = editarMaterial);
+  on('[data-apara]', x => x.onclick = () => organizarDia(m, x.dataset.apara));
+  on('[data-cortado]', x => x.onclick = () => cortado(x.dataset.cortado));
   on('[data-parou]', x => x.onclick = maquinaParou);
   on('[data-parada]', x => x.onclick = novaParada);
   on('[data-hora]', x => x.onclick = novaHora);
@@ -372,9 +396,10 @@ TELAS.pedidos = el => {
     (g[k] ||= { num: k, itens: [] }).itens.push(i);
   }
   const todos = Object.values(g).map(p => {
-    const ab = p.itens.filter(aberta), kt = soma(p.itens, kgProg), kf = soma(p.itens.filter(i => !aberta(i)), kgProg);
+    const corte = p.itens.filter(esperaCorte).length;
+    const ab = p.itens.filter(i => aberta(i) || esperaCorte(i)), kt = soma(p.itens, kgProg), kf = soma(p.itens.filter(i => !aberta(i)), kgProg);
     const datas = ab.map(i => i.data).filter(Boolean).sort();
-    return { ...p, ab: ab.length, kt, feito: kt ? kf / kt * 100 : (ab.length ? 0 : 100), cliente: p.itens[0].cliente || 'sem cliente', maqs: [...new Set(p.itens.map(i => i.maquina))].sort(), fim: datas.at(-1) || '', atrasado: datas.length && datas[0] < h, semData: ab.length && datas.length < ab.length };
+    return { ...p, corte, ab: ab.length, kt, feito: kt ? kf / kt * 100 : (ab.length ? 0 : 100), cliente: p.itens[0].cliente || 'sem cliente', maqs: [...new Set(p.itens.map(i => i.maquina))].sort(), fim: datas.at(-1) || '', atrasado: datas.length && datas[0] < h, semData: ab.length && datas.length < ab.length };
   });
   const F = { abertos: p => p.ab, atrasados: p => p.atrasado, prontos: p => !p.ab, todos: () => true };
   let lista = todos.filter(p => q ? [p.num, ...p.itens.flatMap(i => [i.cliente, produtoDe(i)])].join(' ').toLowerCase().includes(q) : F[Fila.ped](p))
@@ -389,13 +414,14 @@ TELAS.pedidos = el => {
         <span class="cli"><b>${esc(p.cliente)}</b><small>${esc(p.num)} · ${p.maqs.map(m => m + ' mm').join(' e ')} · ${p.itens.length} ${p.itens.length === 1 ? 'item' : 'itens'}</small></span>
         <span class="kgs">${t1(p.kt)}</span>
         <span class="prog"><span><i style="width:${p.feito}%"></i></span><small>${fmt(p.feito)}% pronto</small></span>
-        <span class="est ${!p.ab ? 'feita' : p.atrasado ? 'ruim' : ''}">${!p.ab ? 'Pronto' : p.atrasado ? 'Passou do dia' : p.fim ? 'Termina ' + dCurto(p.fim) + (p.semData ? ' + itens sem data' : '') : 'Sem data'}</span>
+        <span class="est ${!p.ab ? 'feita' : p.atrasado ? 'ruim' : ''}">${!p.ab ? 'Pronto' : p.corte === p.ab ? 'No corte' : p.atrasado ? 'Passou do dia' : p.fim ? 'Termina ' + dCurto(p.fim) + (p.semData ? ' + itens sem data' : '') : 'Sem data'}</span>
       </summary>${p.itens.sort((a, b) => (a.data || '9').localeCompare(b.data || '9')).map(linhaOrdem).join('')}</details>`).join('') : '<div class="vazio">Nenhum pedido aqui.</div>'}</div>`;
   const on = (s, f) => el.querySelectorAll(s).forEach(f);
   on('[data-ped]', x => x.onclick = () => { Fila.ped = x.dataset.ped; Fila.pedBusca = ''; render(); });
   on('[data-novo]', x => x.onclick = novoPedido);
   on('[data-abrir]', x => x.onclick = () => abrirFicha(x.dataset.abrir));
   on('[data-baixa]', x => x.onclick = () => darBaixa(x.dataset.baixa));
+  on('[data-cortado]', x => x.onclick = () => cortado(x.dataset.cortado));
   on('details.pedido', x => x.ontoggle = () => { if (x.open) Fila.aberto = x.dataset.num; else if (Fila.aberto === x.dataset.num) Fila.aberto = ''; });
   on('.lin', x => x.removeAttribute('draggable'));
   on('.lin .sel', x => x.replaceWith(document.createElement('span')));
