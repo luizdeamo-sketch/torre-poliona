@@ -340,3 +340,6 @@ details.grupo[open]>summary h3 span::after{content:"  −"}
 .material .bots{display:flex;gap:8px;flex-wrap:wrap}
 .material .bots .b{min-height:40px}
 .aviso.ok{background:#e3f1e7;color:#1b5e32}
+
+.placa .dupla{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem;opacity:.9}
+.placa .dupla b{font-weight:700}

@@ -6,6 +6,8 @@ const FABRICA = {
   horasTrocaCor: 1, minutosTrocaLargura: 30,
   mistura: [['Resina veículo', .6], ['Segunda resina', .3], ['Pigmento e dessecante', .1]]
 };
+const HORAS_DIA = 15; // dois turnos, descontando pausas
+const capacidadeTeorica = m => FABRICA[m] ? FABRICA[m].kgh * HORAS_DIA : null;
 const kgPor100m = t => t.kgBobina && t.comprimento ? t.kgBobina * 100 / t.comprimento : null;
 // '75', '120' ou '' quando a bobina cabe nas duas (4 m com 20 kg)
 function maquinaObrigatoria(t) {

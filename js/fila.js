@@ -38,8 +38,8 @@ function cargaPorDia(m, menos, soFila) {
   return c;
 }
 // Até quando a máquina está vendida e em que dia um pedido novo cabe, sem furar a fila que já existe.
-function previsao(m, kgNovo = 0, extra = {}, menos = null) {
-  const cap = capacidade(m), c = cargaPorDia(m, menos, true), h = hoje();
+function previsao(m, kgNovo = 0, extra = {}, menos = null, capKg = 0) {
+  const cap = capKg ? { kg: capKg } : capacidade(m), c = cargaPorDia(m, menos, true), h = hoje();
   for (const d in extra) c[d] = (c[d] || 0) + extra[d];
   const total = soma(Object.values(c), x => x);
   if (!cap) return { cap: null, total, fim: null, entra: null };
@@ -252,6 +252,14 @@ function maquinaParou() {
 }
 
 // ---------- Fábrica ----------
+// Dois números: o que a máquina rodou de fato (com a resina que teve) e o que ela aguenta no papel.
+function dupla(m, p) {
+  const teo = capacidadeTeorica(m);
+  if (!p.cap || !teo) return '';
+  const real = p.cap.kg, folga = teo > real * 1.15;
+  const sem = folga && p.total ? previsao(m, 0, {}, null, teo).fim : null;
+  return `<span class="dupla"><span title="${esc(p.cap.origem)}">Roda <b>${t1(real)}</b>/dia</span><span title="${FABRICA[m].kgh} kg por hora, ${HORAS_DIA} horas de trabalho por dia, sem contar trocas">Aguenta <b>${t1(teo)}</b>/dia</span></span>${folga ? `<span class="sub">${sem && p.fim && sem < p.fim ? `Com resina de sobra a fila acabaria em <b>${dCurto(sem)}</b> (hoje: ${dCurto(p.fim)}).` : `A máquina tem folga de ${t1(teo - real)}/dia: o que limita é o material ou o pedido, não a máquina.`}</span>` : ''}`;
+}
 function placaMaquina(m) {
   const p = previsao(m), ab = DB.itens.filter(i => i.maquina === m && aberta(i)), r = ab.find(i => i.status === 'processo');
   const ag = ab.filter(agendada), risco = agendadasEmRisco(m);
@@ -259,8 +267,9 @@ function placaMaquina(m) {
     <span class="nome"><i></i>Máquina ${m} mm</span>
     <span class="frase">${!p.total ? 'Sem fila programada.' : p.fim ? `Fila até <b>${dCurto(p.fim)}</b>` : `<b>${t1(p.total)}</b> na fila`}</span>
     <span class="sub">${p.entra ? `Pedido novo entra a partir de <b>${dCurto(p.entra)}</b>` : p.cap ? 'Sem dia livre à vista' : 'O ritmo aparece depois de 5 dias de produção'}</span>
+    ${dupla(m, p)}
     ${ag.length ? `<span class="sub">+ ${t1(soma(ag, kgProg))} que o cliente agendou${risco ? `. <b>${t1(risco)} podem não ficar prontas no dia combinado</b>` : ''}</span>` : ''}
-    <span class="pe">${ab.length} ${ab.length === 1 ? 'ordem' : 'ordens'} · ${t1(soma(ab, kgProg))}${p.cap ? ` · faz ${t1(p.cap.kg)} por dia` : ''}${r ? ` · rodando ${esc(r.cliente || produtoDe(r))}` : ''}</span>
+    <span class="pe">${ab.length} ${ab.length === 1 ? 'ordem' : 'ordens'} · ${t1(soma(ab, kgProg))}${r ? ` · rodando ${esc(r.cliente || produtoDe(r))}` : ''}</span>
   </button>`;
 }
 function reguaDias(m, ab) {
