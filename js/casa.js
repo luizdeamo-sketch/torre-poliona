@@ -1,6 +1,6 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-4';
-const NOVIDADES = { '20261217-4': ['Chegou a Programação, no lugar do Trello: uma coluna por dia e por máquina.', 'Para criar uma ordem, digite no pé do dia: 4x100x8 50 Big Cores 178874 e aperte Enter.', 'Arraste o cartão para mudar o dia ou a ordem, e clique no círculo quando estiver feito. O total de kg do dia soma sozinho.'] };
+const VERSAO = '20261217-5';
+const NOVIDADES = { '20261217-5': ['Os dois quadros do Trello já estão aqui dentro, com o histórico.', 'Até a migração terminar, a Torre pode buscar o que mudou no Trello todo dia às 6h, ou na hora, em Dados e Trello.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>A fábrica inteira numa tela. <em>Poliona não te deixa na mão.</em></h1>
@@ -95,9 +95,51 @@ async function restaurarBackup(input) {
     DB = Object.assign(VAZIO(), d); salvar(); render(); toast('Backup restaurado.');
   } catch (e) { toast('Não consegui ler o backup: ' + e.message); }
 }
+async function mostrarTrelloDiario() {
+  const { data: e, error } = await sb.rpc('poli_trello_estado');
+  const cx = $('#trelloDiario');
+  if (!cx) return;
+  if (error || !e) { cx.innerHTML = '<h1>Atualização diária do Trello</h1><p>Não consegui ver a situação agora. Recarregue a página.</p>'; return; }
+  const gestor = EU.perfil === 'gestor';
+  const campos = `<div class="form"><label class="c full">1. Chave de API do Trello<input id="trChave" type="password" autocomplete="off" placeholder="32 letras e números"></label>
+      <div class="full"><button class="s" type="button" onclick="gerarTokenTrello()">2. Gerar o token (só leitura)</button></div>
+      <label class="c full">3. Token que o Trello mostrou<input id="trToken" type="password" autocomplete="off"></label></div>
+    <button class="b" onclick="ligarTrello(this)">Ligar</button>
+    <p class="nota">A chave fica em <a href="https://trello.com/power-ups/admin" target="_blank" rel="noopener">trello.com/power-ups/admin</a>: crie um Power-Up (qualquer nome) e abra "API key". O token é só de leitura, a Torre não muda nada no Trello. Os dois ficam guardados no servidor e não aparecem mais na tela.</p>`;
+  cx.innerHTML = `<h1>Atualização diária do Trello</h1>` + (e.ligado
+    ? `<p><span class="tag ${/^Falhou/.test(e.resultado || '') ? 'er' : 'ok'}">Ligada</span> Todo dia às 6h.</p>
+       <p>${e.ultima ? `Última vez: ${new Date(e.ultima).toLocaleString('pt-BR')} · ${esc(e.resultado || '')}` : 'Ainda não rodou.'}</p>
+       <button class="b" onclick="puxarTrello(this)">Atualizar agora</button>
+       ${gestor ? `<details><summary>Trocar a chave ou o token</summary>${campos}</details>` : ''}
+       <p class="nota">Traz cartão novo, mudança de data, etiqueta e baixa. O que alguém já mudou ou apontou aqui continua como está, e nada é apagado.</p>`
+    : gestor ? `<p><span class="tag al">Desligada</span> Falta a chave do Trello. É uma vez só, uns 3 minutos.</p>` + campos
+    : '<p><span class="tag al">Desligada</span> O gestor precisa ligar.</p>');
+}
+function gerarTokenTrello() {
+  const k = $('#trChave').value.trim();
+  if (!/^[0-9a-f]{32}$/.test(k)) return toast('Cole primeiro a chave de API (32 letras e números).');
+  window.open('https://trello.com/1/authorize?expiration=never&scope=read&response_type=token&name=Torre%20de%20Controle%20Poliona&key=' + k, '_blank', 'noopener');
+}
+async function ligarTrello(b) {
+  b.disabled = true;
+  const { error } = await sb.rpc('poli_trello_salvar', { p_chave: $('#trChave').value.trim(), p_token: $('#trToken').value.trim() });
+  if (error) { b.disabled = false; return toast('Não liguei: ' + error.message); }
+  puxarTrello(b);
+}
+async function puxarTrello(b) {
+  b.disabled = true; b.textContent = 'Buscando no Trello…';
+  const { data, error } = await sb.functions.invoke('poli-trello-sync', { body: {} });
+  let msg = data?.texto;
+  if (error) msg = (await error.context?.json?.().catch(() => null))?.erro || 'Não consegui falar com o servidor.';
+  toast(error ? msg : 'Trello lido: ' + msg);
+  if (!error) { fila = fila.then(carregar).catch(() => { }); await fila; }
+  mostrarTrelloDiario();
+}
 TELAS.dados = el => {
+  setTimeout(mostrarTrelloDiario);
   el.innerHTML = `<div class="tres">
-    <div class="caixa"><h1>Trazer os quadros do Trello</h1>
+    <div class="caixa" id="trelloDiario"><h1>Atualização diária do Trello</h1><p>Verificando…</p></div>
+    <div class="caixa"><h1>Trazer um quadro por arquivo</h1>
       <p>No Trello, abra o quadro (75 MM ou 120 mm) → menu <b>⋯</b> → <b>Imprimir, exportar e compartilhar</b> → <b>Exportar como JSON</b>. Depois escolha o arquivo aqui. A máquina é reconhecida pelo nome do quadro.</p>
       <p>Cartão marcado como concluído entra em Produzido, com os kg bons e o refugo a informar. Pode importar de novo quando quiser: não duplica e não mexe no que já foi apontado aqui.</p>
       <input type="file" accept=".json" onchange="aoEscolherTrello(this)">
