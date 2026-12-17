@@ -80,32 +80,31 @@ function novaParada() {
 }
 
 function cartao(i) {
-  const l = (a, b) => `<div class="l"><span>${a}</span><span>${b}</span></div>`;
-  let c = `<div class="card"><b class="t">${esc(i.pedido || 'sem nº')} · ${esc(i.cliente || 'sem cliente')}</b> ${i.etiqueta ? `<span class="tag">${esc(i.etiqueta)}</span>` : ''}`;
-  c += l('Produto', esc(produtoDe(i))) + l('Máquina', esc(nomeMaq(i.maquina)));
-  if (i.obs) c += l('Obs.', `<span style="white-space:normal">${esc(i.obs)}</span>`);
-  let mover = '';
+  const d = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
+  const topoCard = dir => `<div class="id"><span>Pedido ${esc(i.pedido || 'sem nº')}${i.etiqueta ? ' · ' + esc(i.etiqueta) : ''}</span><span>${dir}</span></div>
+    <div><div class="p">${esc(produtoDe(i))}</div><div class="cli">${esc(i.cliente || 'sem cliente')}${i.bobinas ? ` · ${fmt(i.bobinas)} bobinas` : ''}</div></div>`;
+  const maq = i.maquina ? i.maquina + ' mm' : 'sem máquina';
+  const obs = i.obs ? `<div class="obs">${esc(i.obs)}</div>` : '';
+  const links = `<div class="acoes"><button class="x" onclick="editarItem('${i.id}')">editar</button><button class="x" onclick="excluirItem('${i.id}')">excluir</button>${i.status !== 'entrar' ? `<button class="x" onclick="voltar('${i.id}')">voltar</button>` : ''}</div>`;
   if (i.status === 'processo') {
     const p = div(i.kgFeito || 0, kgProg(i));
-    c += l('Produzido / programado', `${kg(i.kgFeito ?? 0)} / ${kg(kgProg(i))}`) + l('Concluído', p == null ? '—' : pct(p * 100));
-    if (p != null) c += `<div class="pg"><i style="width:${Math.min(100, p * 100)}%"></i></div>`;
-    c += l('Início', `${dBR(i.dataInicio)} ${esc(i.horaInicio || '')}`) + l('Turno', esc(i.turno || '—'));
-    if (i.paradaMotivo) c += l('Parada atual', `<span class="tag er">${esc(i.paradaMotivo)}</span>`);
-    mover = `<button class="s" onclick="apontar('${i.id}')">Apontar</button><button class="b" onclick="concluir('${i.id}')">Concluir →</button><button class="x" onclick="voltar('${i.id}')">voltar</button>`;
-  } else if (i.status === 'produzido') {
-    const semApont = i.kgBoa == null;
-    c += semApont ? l('Programado', kg(kgProg(i))) + l('Apontamento', '<span class="tag al">a informar</span>')
-      : l('Quantidade boa', kg(i.kgBoa)) + l('Refugo', kg(i.refugo)) + l('% refugo', pct(div(i.refugo, i.kgBoa + i.refugo) * 100));
-    c += l('Término', `${dBR(i.dataFim)} ${esc(i.horaFim || '')}`);
-    mover = `${semApont ? `<button class="b" onclick="concluir('${i.id}')">Apontar kg</button>` : ''}<button class="x" onclick="voltar('${i.id}')">voltar</button>`;
-  } else {
-    c += l('Programado', `${kg(kgProg(i))}${i.bobinas ? ` · ${fmt(i.bobinas)} bob.` : ''}`);
-    c += l('Matéria-prima / lote', `${esc(i.materiaPrima || '—')} / ${esc(i.lote || '—')}`);
-    c += l('Início previsto', `${dBR(i.data)} ${esc(i.horaPrev || '')}${i.data && i.data < Prod.data ? ' <span class="tag er">atrasada</span>' : ''}`);
-    c += l('Material', `<span class="tag ${i.material === 'disponível' ? 'ok' : 'al'}">${esc(i.material || 'pendente')}</span>`);
-    mover = `<button class="b" onclick="iniciar('${i.id}')">Iniciar →</button>`;
+    return `<div class="card rodando">${topoCard(maq)}
+      <div><span class="pct">${p == null ? '—' : fmt(p * 100) + '%'}</span> &nbsp;${kg(i.kgFeito ?? 0)} de ${kg(kgProg(i))}</div>
+      <div class="pg"><i style="width:${p == null ? 0 : Math.min(100, p * 100)}%"></i></div>
+      <div class="dados">${d('Início', `${dBR(i.dataInicio)} ${esc(i.horaInicio || '')}`)}${d('Turno', esc(i.turno || '—'))}</div>
+      ${i.paradaMotivo ? `<div><span class="tag er">Parada: ${esc(i.paradaMotivo)}</span></div>` : ''}${obs}
+      <div class="acoes"><button class="s" onclick="apontar('${i.id}')">Apontar kg</button><button class="b" onclick="concluir('${i.id}')">Concluir</button></div>${links}</div>`;
   }
-  return c + `<div class="acoes">${mover}<button class="x" onclick="editarItem('${i.id}')">editar</button><button class="x" onclick="excluirItem('${i.id}')">excluir</button></div></div>`;
+  if (i.status === 'produzido') {
+    const semApont = i.kgBoa == null;
+    return `<div class="card">${topoCard(`${maq} · terminou ${dBR(i.dataFim)} ${esc(i.horaFim || '')}`)}
+      ${semApont ? `<div class="dados">${d('Programado', kg(kgProg(i)))}${d('Apontamento', '<span class="tag al">a informar</span>')}</div><div class="acoes"><button class="b" onclick="concluir('${i.id}')">Apontar kg</button></div>`
+      : `<div class="dados">${d('Boa', kg(i.kgBoa))}${d('Refugo', kg(i.refugo))}${d('% refugo', pct(div(i.refugo, i.kgBoa + i.refugo) * 100))}</div>`}${obs}${links}</div>`;
+  }
+  return `<div class="card">${topoCard(maq)}
+    <div class="dados">${d('Programado', kg(kgProg(i)))}${d('Início previsto', `${dBR(i.data)} ${esc(i.horaPrev || '')}`)}${d('Matéria-prima', esc(i.materiaPrima || '—'))}${d('Lote', esc(i.lote || '—'))}</div>
+    <div>${i.data && i.data < Prod.data ? '<span class="tag er">Atrasada</span> ' : ''}<span class="tag ${i.material === 'disponível' ? 'ok' : 'al'}">Material ${esc(i.material || 'pendente')}</span></div>${obs}
+    <div class="acoes"><button class="b" onclick="iniciar('${i.id}')">Iniciar</button></div>${links}</div>`;
 }
 
 TELAS.producao = el => {
@@ -116,7 +115,7 @@ TELAS.producao = el => {
   const proc = daMaq.filter(i => i.status === 'processo' && (!i.dataInicio || i.dataInicio <= D));
   const feito = daMaq.filter(i => i.status === 'produzido' && i.dataFim === D);
   const semData = daMaq.filter(i => i.status === 'entrar' && !i.data);
-  const col = (t, l, vazio) => `<div class="col"><h3>${t}<small>${l.length} ${l.length === 1 ? 'ordem' : 'ordens'}</small></h3>${l.length ? l.map(cartao).join('') : `<div class="vazio">${vazio}</div>`}</div>`;
+  const col = (cls, t, l, vazio) => `<div class="col ${cls}"><h3><i></i><span>${t}</span><small>${l.length} ${l.length === 1 ? 'ordem' : 'ordens'}</small></h3>${l.length ? l.map(cartao).join('') : `<div class="vazio">${vazio}</div>`}</div>`;
 
   const resumo = ms.map(m => {
     const doDia = DB.itens.filter(i => i.maquina === m && (i.data === D || (i.status === 'produzido' && i.dataFim === D)));
@@ -130,7 +129,7 @@ TELAS.producao = el => {
     const meta = DB.config.maquinas[m].meta;
     let sem = '';
     if (meta && prd != null) { const r = prd / meta; sem = `<span class="tag ${r >= 1 ? 'ok' : r >= .8 ? 'al' : 'er'}">${pct(r * 100)} da meta de ${kg(meta)}</span>`; }
-    return `<h2>${esc(nomeMaq(m))} ${sem}</h2><div class="kpis">${kpi('Programado total', prog == null ? null : kg(prog))}${kpi('Produzido total', prd == null ? null : kg(prd))}${kpi('Refugo total', ref == null ? null : kg(ref))}${kpi('Cumprimento do programado', cump == null ? null : pct(cump))}${kpi('Tempo parado', par.length ? Math.floor(soma(par, p => p.minutos) / 60) + 'h ' + (soma(par, p => p.minutos) % 60) + 'min' : null)}${kpi('Motivos de parada', par.length ? [...new Set(par.map(p => esc(p.motivo)))].join(', ') : null)}</div>`;
+    return `<section class="resumo"><h2>Resumo do dia · ${esc(nomeMaq(m))} ${sem}</h2><div class="kpis">${kpi('Programado total', prog == null ? null : kg(prog))}${kpi('Produzido total', prd == null ? null : kg(prd))}${kpi('Refugo total', ref == null ? null : kg(ref))}${kpi('Cumprimento do programado', cump == null ? null : pct(cump))}${kpi('Tempo parado', par.length ? Math.floor(soma(par, p => p.minutos) / 60) + 'h ' + (soma(par, p => p.minutos) % 60) + 'min' : null)}${kpi('Motivos de parada', par.length ? [...new Set(par.map(p => esc(p.motivo)))].join(', ') : null)}</div></section>`;
   }).join('');
 
   const hs = DB.horas.filter(h => h.data === D && ms.includes(h.maquina));
@@ -140,9 +139,9 @@ TELAS.producao = el => {
     porHora = graficoBarras(rot, ms.map(m => ({ nome: m + ' mm', cor: m === '75' ? '#1c1917' : '#d9531e', v: rot.map(r => soma(hs.filter(h => h.maquina === m && h.hora === r), h => h.kg)) })));
   }
 
-  el.innerHTML = `<div class="barra">
+  el.innerHTML = topo('Organização diária', 'O que roda nas duas máquinas') + `<div class="barra">
       <label class="c">Dia<input type="date" id="pData" value="${D}"></label>
-      <label class="c">Máquina<select id="pMaq">${[['75', 'Máquina 1 · 75 mm'], ['120', 'Máquina 2 · 120 mm'], ['ambas', 'Ambas']].map(([k, t]) => `<option value="${k}" ${k === Prod.maq ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <div class="seg">${[['75', 'Máquina 1 · 75 mm'], ['120', 'Máquina 2 · 120 mm'], ['ambas', 'Ambas']].map(([k, t]) => `<button class="${k === Prod.maq ? 'on' : ''}" onclick="Prod.maq='${k}';render()">${t}</button>`).join('')}</div>
       <button class="s" onclick="Prod.data=somaDias(Prod.data,-1);render()">← dia anterior</button>
       <button class="s" onclick="Prod.data=hoje();render()">Hoje</button>
       <button class="s" onclick="Prod.data=somaDias(Prod.data,1);render()">próximo dia →</button>
@@ -150,11 +149,10 @@ TELAS.producao = el => {
       <button class="s" onclick="novaParada()">+ Parada</button>
       <button class="s" onclick="novaHora()">+ Produção por hora</button>
     </div>
-    <div class="quadro">${col('A entrar / programado', entrar, 'Nada programado para este dia.')}${col('Em processo', proc, 'Nenhuma ordem em produção.')}${col('Produzido', feito, 'Nenhuma ordem concluída neste dia.')}</div>
+    <div class="quadro">${col('', 'A entrar / programado', entrar, 'Nada programado para este dia.')}${col('processo', 'Em processo', proc, 'Nenhuma ordem em produção.')}${col('produzido', 'Produzido', feito, 'Nenhuma ordem concluída neste dia.')}</div>
     ${semData.length ? `<details style="margin-top:12px"><summary><b>${semData.length} ${semData.length === 1 ? 'ordem sem dia programado' : 'ordens sem dia programado'}</b></summary><div class="tres" style="margin-top:10px">${semData.map(cartao).join('')}</div></details>` : ''}
     ${resumo}
     <h2>Produção por hora</h2>${porHora}
     <p class="nota">Os cálculos são simplificados e dependem da qualidade dos apontamentos informados.</p>`;
   $('#pData').onchange = e => { Prod.data = e.target.value || hoje(); render(); };
-  $('#pMaq').onchange = e => { Prod.maq = e.target.value; render(); };
 };

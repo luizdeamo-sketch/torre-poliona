@@ -169,9 +169,9 @@ function gravarPassado(k, q, v) { (DB.caixaPassado[k] ||= {})[q] = num(v); salva
 
 TELAS.financeiro = el => {
   const lista = [['comercial', 'Comercial'], ['fluxo', 'Fluxo de Caixa'], ['dre', 'DRE'], ['balanco', 'Balanço'], ['passado', 'Caixa Passado'], ['projetado', 'Caixa Projetado']];
-  const topo = abas(lista, Fin.aba, () => {});
+  const cab = topo('Visão financeira e comercial', 'Quanto entrou, quanto sai, quanto sobra') + abas(lista, Fin.aba, () => {});
   const corpo = ABAS_FIN[Fin.aba]();
-  el.innerHTML = topo + '<div id="finCorpo"></div>';
+  el.innerHTML = cab + '<div id="finCorpo"></div>';
   // as abas internas do fluxo registram o próprio clique; as de cima usam um handler próprio
   [...el.querySelector('.abas').children].forEach((b, i) => { b.removeAttribute('onclick'); b.onclick = () => { Fin.aba = lista[i][0]; render(); }; });
   $('#finCorpo').innerHTML = corpo;

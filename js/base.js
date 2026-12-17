@@ -112,6 +112,7 @@ function render() {
   $('#menu').innerHTML = MENU.filter(([k]) => pode.includes(k)).map(([k, t]) => `<a href="#${k}" class="${k === id ? 'on' : ''}">${t}</a>`).join('') + '<a href="javascript:sair()">Sair</a>';
   TELAS[id]($('#tela'));
 }
+const topo = (olho, titulo) => `<div class="topo"><div class="olho">${olho}</div><h1>${titulo}</h1></div>`;
 function abas(lista, atual, aoTrocar) {
   window._aba = aoTrocar;
   return `<div class="abas">${lista.map(([k, t]) => `<button class="${k === atual ? 'on' : ''}" onclick="_aba('${k}')">${t}</button>`).join('')}</div>`;

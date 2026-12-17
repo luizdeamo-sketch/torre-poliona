@@ -1,6 +1,6 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-2';
-const NOVIDADES = { '20261217-2': ['Cada pessoa entra com o seu login e todos veem os mesmos dados, da fábrica ao escritório.'] };
+const VERSAO = '20261217-3';
+const NOVIDADES = { '20261217-3': ['Visual novo: a ordem que está rodando fica em destaque, com o percentual grande, e os botões ficaram maiores para usar no celular.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>A fábrica inteira numa tela. <em>Poliona não te deixa na mão.</em></h1>

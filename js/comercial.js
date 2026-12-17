@@ -140,7 +140,7 @@ const ABAS_COM = {
   }
 };
 TELAS.comercial = el => {
-  el.innerHTML = abas([['pedidos', 'Pedidos e Entregas'], ['lead', 'Lead Times'], ['capacidade', 'Capacidade x Demanda'], ['margem', 'Margem por Produto'], ['rankings', 'Produtos e Clientes Mais Vendidos'], ['indicadores', 'Indicadores Comerciais']], Com.aba, k => { Com.aba = k; render(); }) + ABAS_COM[Com.aba]();
+  el.innerHTML = topo('Comercial integrado ao PCP', 'Do pedido à entrega, numa linha só') + abas([['pedidos', 'Pedidos e Entregas'], ['lead', 'Lead Times'], ['capacidade', 'Capacidade x Demanda'], ['margem', 'Margem por Produto'], ['rankings', 'Produtos e Clientes Mais Vendidos'], ['indicadores', 'Indicadores Comerciais']], Com.aba, k => { Com.aba = k; render(); }) + ABAS_COM[Com.aba]();
   const b = $('#cBusca');
   if (b) b.onchange = () => { Com.busca = b.value; render(); };
 };
