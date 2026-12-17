@@ -1,166 +1,433 @@
-// Programação: o fluxo que era feito no Trello. Uma coluna por dia, por máquina.
-// Cada cartão é a mesma ordem (DB.itens) que aparece na Produção do dia e no Comercial.
-const Fila = { maq: '75', busca: '', feitos: false, dias: 14, arrastando: null };
+// Fábrica, Pedidos e Minha máquina. A pergunta que o sistema responde: quando fica pronto e se cabe na máquina.
+// Tudo sai das mesmas ordens (DB.itens) e dos dias parados (DB.paradas com diaTodo).
+const Fila = { maq: localStorage.getItem(CHAVE + '-maq') || '120', filtro: '', dia: '', busca: '', sel: new Set(), arrastando: null, ped: 'abertos', pedBusca: '', aberto: '' };
+const MAQS = ['75', '120'];
 const COR_ETQ = { 'À vista - pago': '#7b4bb3', 'A receber': '#2563b0', 'Cresol': '#e0a800', 'Gold': '#c9372c', 'Firenze': '#2f8f4e', 'OUB': '#1c1917' };
-const DIAS_PARADOS = ['Feriado', 'Folga', 'Manutenção'];
 const podeProgramar = () => EU && ['gestor', 'pcp', 'comercial'].includes(EU.perfil);
 const podeMarcarDia = () => EU && ['gestor', 'pcp', 'producao'].includes(EU.perfil);
-const colunaDe = i => i.status === 'produzido' ? (i.data || i.dataFim || '') : (i.data || '');
 const porPos = (a, b) => (a.pos ?? 1e15) - (b.pos ?? 1e15);
-function proxPos(maq, data) {
-  return Math.max(0, ...DB.itens.filter(i => i.maquina === maq && colunaDe(i) === data).map(i => i.pos || 0)) + 1024;
+const t1 = v => fmt(v / 1000, 1) + ' t';
+const semana = d => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+const dCurto = d => `${semana(d)}, ${dBR(d).slice(0, 5)}`;
+const aberta = i => i.status !== 'produzido';
+function escolherMaq(m) { Fila.maq = m; Fila.dia = ''; Fila.sel.clear(); localStorage.setItem(CHAVE + '-maq', m); render(); }
+
+// ---------- capacidade ----------
+function capacidade(m) {
+  const meta = DB.config.maquinas[m]?.meta;
+  if (meta) return { kg: meta, origem: 'meta informada' };
+  const corte = somaDias(hoje(), -90);
+  const feitas = DB.itens.filter(i => i.maquina === m && i.status === 'produzido' && i.dataFim >= corte && i.dataFim <= hoje());
+  const n = new Set(feitas.map(i => i.dataFim)).size;
+  return n >= 5 ? { kg: Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)) / n), origem: `ritmo real dos últimos ${n} dias de produção` } : null;
+}
+const diaParado = (m, d) => DB.paradas.find(p => p.diaTodo && p.maquina === m && p.data === d);
+const diaUtil = (m, d) => new Date(d + 'T12:00').getDay() !== 0 && !diaParado(m, d);
+function somaUteis(m, d, n) {
+  let x = d;
+  for (let k = 0, v = 0; k < n && v < 400; v++) { x = somaDias(x, 1); if (diaUtil(m, x)) k++; }
+  return x;
+}
+function cargaPorDia(m, menos) {
+  const c = {}, h = hoje();
+  for (const i of DB.itens) if (i.maquina === m && aberta(i) && i.data && i.id !== menos) {
+    const d = i.data < h ? h : i.data;
+    c[d] = (c[d] || 0) + (kgProg(i) || 0);
+  }
+  return c;
+}
+// Até quando a máquina está vendida e em que dia um pedido novo cabe, sem furar a fila que já existe.
+function previsao(m, kgNovo = 0, extra = {}, menos = null) {
+  const cap = capacidade(m), c = cargaPorDia(m, menos), h = hoje();
+  for (const d in extra) c[d] = (c[d] || 0) + extra[d];
+  const total = soma(Object.values(c), x => x);
+  if (!cap) return { cap: null, total, fim: null, entra: null };
+  let fila = 0, fim = null, entra = null, resta = total, d = h;
+  for (let k = 0; k < 500 && (resta > 0 || !entra); k++, d = somaDias(d, 1)) {
+    fila += c[d] || 0; resta -= c[d] || 0;
+    if (!diaUtil(m, d)) continue;
+    if (!entra && d > h && fila + Math.min(kgNovo || 1, cap.kg) <= cap.kg) entra = d;
+    fila = Math.max(0, fila - cap.kg);
+    if (!fim && resta <= 0 && fila <= 0 && total > 0) fim = d;
+  }
+  // vendida até: o último dia de trabalho antes do primeiro em que sobra máquina (uma ordem solta lá na frente não conta)
+  if (entra) { fim = somaDias(entra, -1); while (fim > h && !diaUtil(m, fim)) fim = somaDias(fim, -1); if (fim <= h && !(c[h] > 0)) fim = null; }
+  return { cap, total, fim, entra };
+}
+function maquinaPara(t) {
+  const iguais = DB.itens.filter(i => i.largura === t.largura && i.kgBobina === t.kgBobina);
+  const n = m => iguais.filter(i => i.maquina === m).length;
+  if (n('75') !== n('120')) return n('75') > n('120') ? '75' : '120';
+  return t.largura > 4.5 || t.kgBobina >= 25 ? '120' : '75';
 }
 
-function criarRapido(ev, data) {
-  ev.preventDefault();
-  const campo = ev.target.q, texto = campo.value.trim();
-  if (!texto) return;
-  const t = lerTitulo(texto);
-  if (!t) return toast('Escreva assim: 4x100x8 50 Big Cores 178874  (medidas, quantidade, cliente, pedido)');
-  const depois = t.pedido ? texto.slice(texto.indexOf(t.pedido) + t.pedido.length).replace(/^[\s\-–]+/, '') : '';
-  DB.itens.push({ id: uid(), status: 'entrar', material: 'pendente', ...t, maquina: Fila.maq, data, pos: proxPos(Fila.maq, data), dataPedido: hoje(), etiqueta: '', obs: depois });
-  salvar(); render();
-  document.querySelector(`.dia[data-dia="${data}"] .novo input`)?.focus();
-}
-function marcarFeito(id) {
-  const i = acharItem(id);
-  if (i.status === 'produzido') Object.assign(i, { status: i.dataInicio ? 'processo' : 'entrar', dataFim: '', horaFim: '', feitoPor: '' });
-  else Object.assign(i, { status: 'produzido', dataFim: hoje(), horaFim: new Date().toTimeString().slice(0, 5), paradaMotivo: '', feitoPor: EU?.nome || '' });
-  salvar(); render();
-}
+// ---------- ações sobre uma ordem ----------
+function proxPos(m, d) { return Math.max(0, ...DB.itens.filter(i => i.maquina === m && i.data === d).map(i => i.pos || 0)) + 1024; }
 function moverPara(id, maq, data, antesDe) {
   const i = acharItem(id);
   if (!i || id === antesDe) return;
-  const col = DB.itens.filter(x => x.id !== id && x.maquina === maq && colunaDe(x) === data && x.status !== 'produzido').sort(porPos);
-  // cartões sem posição (vindos de antes) ganham uma, na ordem em que aparecem
-  col.forEach((x, n) => x.pos = (n + 1) * 1024);
+  const col = DB.itens.filter(x => x.id !== id && x.maquina === maq && (x.data || '') === data && aberta(x)).sort(porPos);
   const k = antesDe ? col.findIndex(x => x.id === antesDe) : -1;
-  i.pos = k < 0 ? (col.length + 1) * 1024 : (k + .5) * 1024;
+  if (k < 0) i.pos = proxPos(maq, data);
+  else i.pos = ((k ? (col[k - 1].pos ?? 0) : 0) + (col[k].pos ?? 2048)) / 2;
   i.maquina = maq; i.data = data;
   salvar(); render();
 }
-function pintar(id, etq) { acharItem(id).etiqueta = etq; salvar(); abrirCartao(id); render(); }
-function marcarDia(data, motivo) {
-  DB.paradas = DB.paradas.filter(p => !(p.diaTodo && p.data === data && p.maquina === Fila.maq));
-  if (motivo) DB.paradas.push({ id: uid(), diaTodo: true, data, maquina: Fila.maq, motivo });
+function darBaixa(id) {
+  const i = acharItem(id), d = $('#dlg'), k = kgProg(i);
+  d.innerHTML = `<div class="folha"><div class="id">${esc(i.cliente || 'sem cliente')} · pedido ${esc(i.pedido || 'sem nº')}</div>
+    <h1>${esc(produtoDe(i))} ficou pronta?</h1>
+    <div class="grandes">
+      ${k ? `<button class="b" data-ok>Sim, saiu ${kg(k)}, sem refugo</button>` : ''}
+      <button class="s" data-dif>${k ? 'Sim, mas foi diferente' : 'Sim, informar os kg'}</button>
+      <button class="x" data-nao>Ainda não</button></div></div>`;
+  d.querySelector('.folha').onclick = ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    d.close();
+    if ('ok' in b.dataset) {
+      Object.assign(i, { status: 'produzido', kgBoa: k, refugo: 0, dataFim: hoje(), horaFim: new Date().toTimeString().slice(0, 5), paradaMotivo: '', feitoPor: EU?.nome || '' });
+      salvar(); render(); toast('Baixa dada: ' + (i.cliente || produtoDe(i)));
+    } else if ('dif' in b.dataset) { Prod.data = hoje(); concluir(id); }
+  };
+  d.showModal();
+}
+function comecar(id) {
+  Object.assign(acharItem(id), { status: 'processo', dataInicio: hoje(), horaInicio: new Date().toTimeString().slice(0, 5) });
   salvar(); render();
 }
-
-function abrirCartao(id) {
-  const i = acharItem(id), d = $('#dlg'), h = hoje(), outra = i.maquina === '75' ? '120' : '75';
-  const prog = podeProgramar();
+function abrirFicha(id) {
+  const i = acharItem(id), d = $('#dlg'), outra = i.maquina === '75' ? '120' : '75', prog = podeProgramar();
+  let opcoes = '';
+  if (prog && aberta(i) && capacidade(i.maquina)) {
+    const c = cargaPorDia(i.maquina, id), cap = capacidade(i.maquina).kg, p = previsao(i.maquina, kgProg(i) || 0, {}, id);
+    const ds = []; for (let x = p.entra || somaDias(hoje(), 1); ds.length < 3; x = somaUteis(i.maquina, x, 1)) ds.push(x);
+    opcoes = ds.map(x => { const q = Math.round(((c[x] || 0) + (kgProg(i) || 0)) / cap * 100); return `<button data-dia="${x}">${dCurto(x)}<small class="${q > 100 ? 'ruim' : ''}">${q > 100 ? 'estoura, fica ' : 'cabe, fica '}${q}%</small></button>`; }).join('');
+  }
   d.innerHTML = `<div class="folha">
-    <div class="id">Pedido ${esc(i.pedido || 'sem nº')} · ${esc(nomeMaq(i.maquina))}</div>
+    <div class="id">Pedido ${esc(i.pedido || 'sem nº')} · ${i.maquina} mm · ${i.status === 'produzido' ? 'produzida em ' + dBR(i.dataFim) : i.data ? 'programada para ' + dCurto(i.data) : 'sem data'}</div>
     <h1>${esc(produtoDe(i))}</h1>
     <div>${esc(i.cliente || 'sem cliente')}${i.bobinas ? ` · ${fmt(i.bobinas)} bobinas` : ''} · ${kg(kgProg(i))}</div>
     ${i.obs ? `<p class="nota">${esc(i.obs)}</p>` : ''}
-    ${prog ? `<h2>Quando</h2><div class="opc">
-      <button data-dia="${h}">Hoje</button><button data-dia="${somaDias(h, 1)}">Amanhã</button><button data-dia="">Sem data</button>
-      <input type="date" value="${esc(i.data || '')}" aria-label="Escolher o dia"></div>
-    <h2>Etiqueta</h2><div class="opc">${ETIQUETAS.map(e => `<button data-etq="${esc(e)}" class="${(i.etiqueta || '') === e ? 'on' : ''}">${e ? `<i style="background:${COR_ETQ[e]}"></i>${esc(e)}` : 'Sem etiqueta'}</button>`).join('')}</div>` : ''}
+    ${prog && aberta(i) ? `<h2>Passar para</h2><div class="opc">${opcoes}<label class="c">Outro dia<input type="date" value="${esc(i.data || '')}"></label></div>` : ''}
+    ${prog ? `<h2>Etiqueta</h2><div class="opc">${ETIQUETAS.map(e => `<button data-etq="${esc(e)}" class="${(i.etiqueta || '') === e ? 'on' : ''}">${e ? `<i style="background:${COR_ETQ[e]}"></i>${esc(e)}` : 'Sem etiqueta'}</button>`).join('')}</div>` : ''}
     <h2>Produção</h2><div class="opc">
-      ${i.status === 'entrar' ? '<button data-ac="iniciar">Iniciar</button>' : ''}
+      ${i.status === 'entrar' ? '<button data-ac="comecar">Começou a rodar</button>' : ''}
       ${i.status === 'processo' ? '<button data-ac="apontar">Apontar kg</button>' : ''}
-      ${i.status !== 'produzido' ? '<button data-ac="concluir">Concluir com kg e refugo</button>' : `<button data-ac="concluir">${i.kgBoa == null ? 'Informar kg e refugo' : 'Corrigir kg e refugo'}</button><button data-ac="feito">Desmarcar feito</button>`}
+      ${aberta(i) ? '<button data-ac="baixa">Está pronta</button>' : '<button data-ac="corrigir">Corrigir kg e refugo</button><button data-ac="reabrir">Reabrir</button>'}
     </div>
     ${prog ? `<h2>Mais</h2><div class="opc"><button data-ac="maquina">Passar para a ${outra} mm</button><button data-ac="copiar">Duplicar</button><button data-ac="editar">Editar tudo</button><button data-ac="excluir">Excluir</button></div>` : ''}
     <div class="rod"><button class="s" data-ac="fechar">Fechar</button></div></div>`;
   d.querySelector('.folha').onclick = ev => {
     const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.etq !== undefined) return pintar(id, b.dataset.etq);
-    if (b.dataset.dia !== undefined) { d.close(); return moverPara(id, i.maquina, b.dataset.dia); }
+    if (b.dataset.etq !== undefined) { i.etiqueta = b.dataset.etq; salvar(); abrirFicha(id); render(); return; }
     d.close();
+    if (b.dataset.dia) { moverPara(id, i.maquina, b.dataset.dia); return toast('Programada para ' + dCurto(b.dataset.dia)); }
     ({
-      iniciar: () => iniciar(id), apontar: () => apontar(id), concluir: () => concluir(id), feito: () => marcarFeito(id),
+      comecar: () => comecar(id), apontar: () => apontar(id), baixa: () => darBaixa(id),
+      corrigir: () => { Prod.data = i.dataFim || hoje(); concluir(id); },
+      reabrir: () => { Object.assign(i, { status: i.dataInicio ? 'processo' : 'entrar', dataFim: '', horaFim: '' }); delete i.kgBoa; delete i.refugo; salvar(); render(); },
       editar: () => editarItem(id), excluir: () => excluirItem(id),
       maquina: () => { moverPara(id, outra, i.data || ''); toast('Passou para a ' + outra + ' mm'); },
       copiar: () => {
-        const { id: _, trello, dataInicio, horaInicio, dataFim, horaFim, kgFeito, kgBoa, refugo, feitoPor, turno, paradaMotivo, entregaReal, ...resto } = i;
+        const { id: _, trello, tf, dataInicio, horaInicio, dataFim, horaFim, kgFeito, kgBoa, refugo, feitoPor, turno, paradaMotivo, entregaReal, ...resto } = i;
         DB.itens.push({ ...resto, id: uid(), status: 'entrar', pos: proxPos(i.maquina, i.data || '') }); salvar(); render();
       }
     })[b.dataset.ac]?.();
   };
   const dt = d.querySelector('input[type=date]');
-  if (dt) dt.onchange = () => { d.close(); moverPara(id, i.maquina, dt.value); };
+  if (dt) dt.onchange = () => { if (!dt.value) return; d.close(); moverPara(id, i.maquina, dt.value); };
   if (!d.open) d.showModal();
 }
 
-function cartaoFila(i) {
-  const feito = i.status === 'produzido', prio = /prioridade/i.test(i.obs || ''), nota = /j[aá] tem nota/i.test(i.obs || '');
-  return `<div class="fc ${feito ? 'feito' : ''} ${i.status === 'processo' ? 'rodando' : ''}" data-id="${i.id}" ${podeProgramar() && !feito ? 'draggable="true"' : ''}>
-    <i class="faixa-etq" style="background:${COR_ETQ[i.etiqueta] || 'transparent'}"></i>
-    <button class="ok" data-feito="${i.id}" aria-label="${feito ? 'Desmarcar feito' : 'Marcar como feito'}">${feito ? '✓' : ''}</button>
-    <button class="corpo" data-abrir="${i.id}">
-      <b>${esc(produtoDe(i).replace(/^Lona /, ''))}</b>
-      <span class="q">${i.bobinas ? fmt(i.bobinas) + ' bob. · ' : ''}${kg(kgProg(i))}</span>
-      <span class="c">${esc(i.cliente || 'sem cliente')}${i.pedido ? ' · ' + esc(i.pedido) : ''}</span>
-      <span class="t">${i.etiqueta ? `<em style="--cor:${COR_ETQ[i.etiqueta]}">${esc(i.etiqueta)}</em>` : ''}${i.status === 'processo' ? '<em style="--cor:#b8420f">Rodando</em>' : ''}${prio ? '<em style="--cor:#9f1f15">Prioridade</em>' : ''}${nota ? '<em style="--cor:#5e554d">Já tem nota</em>' : ''}${feito && i.kgBoa == null ? '<em style="--cor:#6e4700">Falta kg e refugo</em>' : ''}</span>
+// ---------- pedido novo ----------
+function novoPedido() {
+  const d = $('#dlg');
+  let itens = [];
+  d.innerHTML = `<div class="folha"><h1>Pedido novo</h1>
+    <div class="form">
+      <label class="c">Cliente<input id="npCli" autocomplete="off"></label>
+      <label class="c">Nº do pedido<input id="npNum" inputmode="numeric" autocomplete="off"></label>
+      <label class="c">Etiqueta<select id="npEtq">${ETIQUETAS.map(e => `<option value="${esc(e)}">${esc(e || 'Sem etiqueta')}</option>`).join('')}</select></label>
+      <label class="c full">Itens, um por linha: largura x comprimento x kg da bobina, depois a quantidade<textarea id="npItens" rows="4" placeholder="4x100x8 50&#10;6x100x40 10"></textarea></label>
+    </div>
+    <div id="npPrev"></div>
+    <div class="rod"><button class="s" data-fechar>Cancelar</button><button class="b" id="npOk" disabled>Programar</button></div></div>`;
+  const desenhar = () => {
+    const prev = $('#npPrev');
+    prev.innerHTML = itens.length ? `<table class="prev"><thead><tr><th>Item</th><th>Máquina</th><th>Dia</th></tr></thead><tbody>${itens.map((t, n) => t.erro
+      ? `<tr><td colspan="3" class="ruim">Não entendi "${esc(t.erro)}". Escreva assim: 4x100x8 50</td></tr>`
+      : `<tr><td><b>${esc(t.produto.replace(/^Lona /, ''))}</b><br>${fmt(t.bobinas)} bob. · ${kg(t.kgBobina * t.bobinas)}</td><td><select data-m="${n}">${MAQS.map(m => `<option ${m === t.maquina ? 'selected' : ''} value="${m}">${m} mm</option>`).join('')}</select></td><td><input type="date" data-d="${n}" value="${t.data}"></td></tr>`).join('')}</tbody></table>
+      <p class="nota">Máquina pelo histórico dessa medida. Dia: o primeiro em que cabe, depois do que já está programado. Pode trocar.</p>` : '';
+    prev.querySelectorAll('[data-m]').forEach(s => s.onchange = () => { itens[s.dataset.m].maquina = s.value; itens[s.dataset.m].manualM = true; calcular(); });
+    prev.querySelectorAll('[data-d]').forEach(s => s.onchange = () => { itens[s.dataset.d].data = s.value; itens[s.dataset.d].manualD = true; });
+    $('#npOk').disabled = !itens.length || itens.some(t => t.erro);
+  };
+  const calcular = () => {
+    const antes = itens, extra = { 75: {}, 120: {} };
+    itens = $('#npItens').value.split('\n').map(l => l.trim()).filter(Boolean).map((l, n) => {
+      const t = lerTitulo(l);
+      if (!t) return { erro: l };
+      const a = antes[n] && antes[n].linha === l ? antes[n] : null;
+      const m = a?.manualM ? a.maquina : maquinaPara(t), k = t.kgBobina * t.bobinas;
+      const data = a?.manualD ? a.data : (previsao(m, k, extra[m]).entra || somaUteis(m, hoje(), 1));
+      extra[m][data] = (extra[m][data] || 0) + k;
+      return { ...t, linha: l, maquina: m, data, manualM: a?.manualM, manualD: a?.manualD };
+    });
+    desenhar();
+  };
+  $('#npItens').oninput = calcular;
+  d.querySelector('[data-fechar]').onclick = () => d.close();
+  $('#npOk').onclick = () => {
+    const cliente = $('#npCli').value.trim();
+    if (!cliente) return toast('Informe o cliente.');
+    for (const { linha, manualM, manualD, cliente: _c, pedido: _p, ...t } of itens)
+      DB.itens.push({ id: uid(), status: 'entrar', ...t, cliente, pedido: $('#npNum').value.trim(), etiqueta: $('#npEtq').value, dataPedido: hoje(), pos: proxPos(t.maquina, t.data) });
+    d.close(); salvar(); render();
+    toast(itens.length === 1 ? 'Ordem programada.' : itens.length + ' ordens programadas.');
+  };
+  d.showModal();
+  $('#npCli').focus();
+}
+
+// ---------- máquina parou ----------
+function maquinaParou() {
+  const d = $('#dlg'), h = hoje();
+  d.innerHTML = `<div class="folha"><h1>A máquina parou</h1>
+    <div class="form">
+      <label class="c">Máquina<select id="paM">${MAQS.map(m => `<option value="${m}" ${m === Fila.maq ? 'selected' : ''}>${m} mm</option>`).join('')}</select></label>
+      <label class="c">Motivo<select id="paMot">${['Manutenção', 'Falta de material', 'Falta de energia', 'Falta de operador', 'Folga', 'Feriado'].map(x => `<option>${x}</option>`).join('')}</select></label>
+      <label class="c">A partir de<input type="date" id="paD" value="${h}"></label>
+      <label class="c">Dias parada<input type="number" id="paN" min="1" max="30" value="1"></label>
+    </div>
+    <div id="paPrev"></div>
+    <div class="rod"><button class="s" data-fechar>Cancelar</button><button class="b" id="paOk">Parar e empurrar a fila</button></div></div>`;
+  const plano = () => {
+    const m = $('#paM').value, ini = $('#paD').value || h, n = Math.min(30, Math.max(1, +$('#paN').value || 1));
+    const parados = [];
+    for (let x = diaUtil(m, ini) ? ini : somaUteis(m, ini, 1); parados.length < n; x = somaUteis(m, x, 1)) parados.push(x);
+    return { m, parados, itens: DB.itens.filter(i => i.maquina === m && i.status === 'entrar' && i.data >= ini) };
+  };
+  const ver = () => {
+    const p = plano(), cli = [...new Set(p.itens.map(i => i.cliente).filter(Boolean))];
+    $('#paPrev').innerHTML = `<div class="aviso">${p.itens.length ? `${p.itens.length} ordens (${t1(soma(p.itens, kgProg))}) andam ${p.parados.length} ${p.parados.length === 1 ? 'dia' : 'dias'} de trabalho para a frente.` : 'Nenhuma ordem programada a partir desse dia.'}</div>${cli.length ? `<p class="nota"><b>Clientes para avisar:</b> ${cli.map(esc).join(', ')}</p>` : ''}`;
+  };
+  d.querySelectorAll('select,input').forEach(x => x.onchange = ver);
+  d.querySelector('[data-fechar]').onclick = () => d.close();
+  $('#paOk').onclick = () => {
+    const p = plano(), motivo = $('#paMot').value;
+    // as datas novas são contadas antes de marcar os dias parados, senão o empurrão conta em dobro
+    const novas = p.itens.map(i => [i, somaUteis(p.m, i.data, p.parados.length)]);
+    for (const [i, x] of novas) i.data = x;
+    for (const x of p.parados) DB.paradas.push({ id: uid(), diaTodo: true, data: x, maquina: p.m, motivo });
+    d.close(); salvar(); render(); toast('Fila da ' + p.m + ' mm reprogramada.');
+  };
+  ver(); d.showModal();
+}
+
+// ---------- Fábrica ----------
+function placaMaquina(m) {
+  const p = previsao(m), ab = DB.itens.filter(i => i.maquina === m && aberta(i)), r = ab.find(i => i.status === 'processo');
+  return `<button class="placa ${m === Fila.maq ? 'on' : ''}" data-maq="${m}">
+    <span class="nome"><i></i>Máquina ${m} mm</span>
+    <span class="frase">${!p.total ? 'Sem fila programada.' : p.fim ? `Vendida até <b>${dCurto(p.fim)}</b>` : `<b>${t1(p.total)}</b> na fila`}</span>
+    <span class="sub">${p.entra ? `Pedido novo entra a partir de <b>${dCurto(p.entra)}</b>` : p.cap ? 'Sem dia livre à vista' : 'O ritmo aparece depois de 5 dias de produção'}</span>
+    <span class="pe">${ab.length} ${ab.length === 1 ? 'ordem' : 'ordens'} · ${t1(soma(ab, kgProg))}${p.cap ? ` · faz ${t1(p.cap.kg)} por dia` : ''}${r ? ` · rodando ${esc(r.cliente || produtoDe(r))}` : ''}</span>
+  </button>`;
+}
+function reguaDias(m, ab) {
+  const h = hoje(), cap = capacidade(m), c = cargaPorDia(m);
+  const ultimo = ab.reduce((a, i) => i.data > a ? i.data : a, h);
+  const n = Math.min(42, Math.max(21, dias(h, ultimo) + 2));
+  let o = '';
+  for (let k = 0, d = h; k < n; k++, d = somaDias(d, 1)) {
+    const par = diaParado(m, d), util = diaUtil(m, d), v = c[d] || 0, q = cap ? Math.round(v / cap.kg * 100) : null;
+    const cls = !util && !v ? 'off' : q == null ? '' : q > 100 ? 'ruim' : q >= 85 ? 'quase' : 'bom';
+    o += `<button class="d ${cls} ${d === Fila.dia ? 'on' : ''}" data-dia="${d}" title="${par ? esc(par.motivo) : ''}">
+      <span>${semana(d)}</span><b>${dBR(d).slice(0, 5)}</b>
+      <span class="niv"><i style="height:${Math.min(100, q ?? (v ? 50 : 0))}%"></i></span>
+      <em>${v ? t1(v) : par ? esc(par.motivo) : util ? 'livre' : 'dom'}</em><small>${v && q != null ? q + '%' : '&nbsp;'}</small></button>`;
+  }
+  return `<div class="regua">${o}</div>`;
+}
+function linhaOrdem(i) {
+  const h = hoje(), atraso = aberta(i) && i.data && i.data < h ? dias(i.data, h) : 0;
+  const est = i.status === 'produzido' ? '<span class="est feita">Pronta</span>' : i.status === 'processo' ? '<span class="est roda">Rodando</span>' : atraso ? `<span class="est ruim">${atraso} ${atraso === 1 ? 'dia' : 'dias'} atrás</span>` : /prioridade/i.test(i.obs || '') ? '<span class="est ruim">Prioridade</span>' : '';
+  return `<div class="lin ${i.status}" data-id="${i.id}" ${podeProgramar() && aberta(i) ? 'draggable="true"' : ''}>
+    ${podeProgramar() && aberta(i) ? `<label class="sel"><input type="checkbox" data-sel="${i.id}" ${Fila.sel.has(i.id) ? 'checked' : ''} aria-label="Selecionar"></label>` : '<span class="sel"></span>'}
+    <button class="abre" data-abrir="${i.id}">
+      <b class="med">${esc(produtoDe(i).replace(/^Lona /, ''))}</b>
+      <span class="cli">${esc(i.cliente || 'sem cliente')}</span>
+      <span class="ped">${esc(i.pedido || '—')}</span>
+      <span class="bob">${i.bobinas ? fmt(i.bobinas) + ' bob.' : ''}</span>
+      <span class="kgs">${kg(kgProg(i))}</span>
+      <span class="etq">${i.etiqueta ? `<i style="background:${COR_ETQ[i.etiqueta]}"></i>${esc(i.etiqueta)}` : ''}</span>
+      ${est || '<span></span>'}
     </button>
+    ${aberta(i) ? `<button class="pronta" data-baixa="${i.id}">Pronta</button>` : '<span></span>'}
   </div>`;
 }
-function colunaFila(chave, titulo, itens, classe) {
-  const abertos = itens.filter(i => i.status !== 'produzido').sort(porPos);
-  const feitos = itens.filter(i => i.status === 'produzido');
-  const total = soma(itens, kgProg), ok = soma(feitos, kgProg);
-  const parado = chave && chave !== 'atrasadas' && DB.paradas.find(p => p.diaTodo && p.data === chave && p.maquina === Fila.maq);
-  const diaReal = chave !== 'atrasadas';
-  return `<section class="dia ${classe} ${parado ? 'parado' : ''}" ${diaReal ? `data-dia="${chave}"` : ''}>
-    <header><div><b>${titulo}</b><small>${itens.length ? `${fmt(total)} kg${feitos.length ? ` · ${fmt(ok)} kg feitos` : ''}` : ''}</small></div>
-    ${diaReal && chave && podeMarcarDia() ? `<select data-marcar="${chave}" aria-label="Marcar o dia"><option value="">${parado ? 'Dia normal' : '⋯'}</option>${DIAS_PARADOS.map(m => `<option ${parado?.motivo === m ? 'selected' : ''}>${m}</option>`).join('')}</select>` : ''}</header>
-    ${parado ? `<div class="motivo">${esc(parado.motivo)}</div>` : ''}
-    <div class="lista">${abertos.map(cartaoFila).join('')}${Fila.feitos || Fila.busca ? feitos.map(cartaoFila).join('') : feitos.length ? `<div class="ocultos">${feitos.length} ${feitos.length === 1 ? 'feita' : 'feitas'}</div>` : ''}</div>
-    ${diaReal && podeProgramar() ? `<form class="novo" data-novo="${chave}"><input name="q" placeholder="+ 4x100x8 50 cliente pedido" aria-label="Nova ordem"></form>` : ''}
-  </section>`;
+function resumoDoDia(m, D, lista) {
+  const feitas = lista.filter(i => !aberta(i)), par = DB.paradas.filter(p => p.data === D && p.maquina === m && !p.diaTodo);
+  const prog = soma(lista, kgProg), prd = feitas.length ? soma(feitas, i => i.kgBoa ?? kgProg(i)) : null;
+  const comRef = feitas.filter(i => i.refugo != null), min = soma(par, p => p.minutos);
+  const hs = DB.horas.filter(x => x.data === D && x.maquina === m);
+  const rot = [...new Set(hs.map(x => x.hora))].sort();
+  return `<div class="kpis">${kpi('Programado', prog ? kg(prog) : null, 'nada')}${kpi('Produzido', prd == null ? null : kg(prd), 'sem baixa')}${kpi('Refugo', comRef.length ? kg(soma(comRef, i => i.refugo)) : null)}${kpi('Cumprimento', prd != null && prog ? pct(prd / prog * 100) : null, 'sem baixa')}${kpi('Tempo parado', par.length ? Math.floor(min / 60) + 'h ' + (min % 60) + 'min' : null, 'sem paradas')}${kpi('Motivos de parada', par.length ? [...new Set(par.map(p => esc(p.motivo)))].join(', ') : null, 'sem paradas')}</div>
+    ${podeMarcarDia() ? `<div class="barra" style="margin-top:12px"><button class="s" data-parada>+ Parada de algumas horas</button><button class="s" data-hora>+ Produção por hora</button>${diaParado(m, D) ? '<button class="s" data-liberar>Liberar este dia</button>' : ''}</div>` : ''}
+    ${rot.length ? graficoBarras(rot, [{ nome: m + ' mm', cor: '#d9531e', v: rot.map(r => soma(hs.filter(x => x.hora === r), x => x.kg)) }]) : ''}`;
 }
 
-TELAS.programacao = el => {
-  const antes = el.querySelector('.fila')?.scrollLeft || 0;
-  const h = hoje(), q = Fila.busca.toLowerCase();
-  const todos = DB.itens.filter(i => i.maquina === Fila.maq && (!q || [i.pedido, i.cliente, produtoDe(i), i.obs, i.etiqueta].join(' ').toLowerCase().includes(q)));
-  const datas = new Set(Array.from({ length: Fila.dias }, (_, n) => somaDias(h, n)));
-  for (const i of todos) if (i.data && i.data > h && i.status !== 'produzido') datas.add(i.data);
-  const nomeDia = d => {
-    const s = new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-    const dm = dBR(d).slice(0, 5);
-    return d === h ? `Hoje · ${dm}` : d === somaDias(h, 1) ? `Amanhã · ${dm}` : `${s.charAt(0).toUpperCase() + s.slice(1)} · ${dm}`;
-  };
-  const atrasadas = todos.filter(i => i.status !== 'produzido' && i.data && i.data < h);
-  let cols = colunaFila('', 'Sem data', todos.filter(i => !colunaDe(i)), 'semdata');
-  if (atrasadas.length) cols += colunaFila('atrasadas', `Atrasadas (${atrasadas.length})`, atrasadas, 'atrasada');
-  cols += [...datas].sort().map(d => colunaFila(d, nomeDia(d), todos.filter(i => colunaDe(i) === d), d === h ? 'hoje' : '')).join('');
-  const fila = m => DB.itens.filter(i => i.maquina === m && i.status !== 'produzido');
-  el.innerHTML = `<div class="barra barra-fila">
-      <div class="seg">${['75', '120'].map(m => `<button data-maq="${m}" class="${m === Fila.maq ? 'on' : ''}">${m} mm <small>${fmt(soma(fila(m), kgProg))} kg na fila</small></button>`).join('')}</div>
-      <input type="search" id="fBusca" placeholder="Buscar cliente, pedido, medida" value="${esc(Fila.busca)}" aria-label="Buscar">
-      <button class="s" id="fFeitos">${Fila.feitos ? 'Esconder feitas' : 'Mostrar feitas'}</button>
+TELAS.fabrica = el => {
+  const antes = el.querySelector('.regua')?.scrollLeft || 0;
+  const m = Fila.maq, h = hoje(), q = Fila.busca.toLowerCase().trim();
+  const daMaq = DB.itens.filter(i => i.maquina === m), ab = daMaq.filter(aberta);
+  for (const id of Fila.sel) if (!ab.some(i => i.id === id)) Fila.sel.delete(id);
+  const atras = ab.filter(i => i.data && i.data < h), semData = ab.filter(i => !i.data);
+  const cap = capacidade(m), c = cargaPorDia(m);
+  const estour = cap ? Object.keys(c).filter(d => c[d] > cap.kg) : [];
+  const sete = daMaq.filter(i => !aberta(i) && i.dataFim > somaDias(h, -7) && i.dataFim <= h);
+  let lista = ab;
+  if (q) lista = daMaq.filter(i => [i.pedido, i.cliente, produtoDe(i), i.obs, i.etiqueta].join(' ').toLowerCase().includes(q));
+  else if (Fila.dia) lista = daMaq.filter(i => aberta(i) ? i.data === Fila.dia || (Fila.dia === h && i.data && i.data < h) : (i.dataFim || i.data) === Fila.dia);
+  else if (Fila.filtro === 'atrasadas') lista = atras;
+  else if (Fila.filtro === 'semdata') lista = semData;
+  else if (Fila.filtro === 'estourados') lista = ab.filter(i => estour.includes(i.data < h ? h : i.data));
+  const grupos = {};
+  for (const i of lista) { const g = !i.data && aberta(i) ? 'z' : aberta(i) && i.data < h ? '0' : (aberta(i) ? i.data : i.dataFim || i.data || 'z'); (grupos[g] ||= []).push(i); }
+  const chaves = Object.keys(grupos).sort();
+  const chip = (k, rot, n, cls = '') => `<button class="chip ${cls} ${Fila.filtro === k && !Fila.dia ? 'on' : ''}" data-filtro="${k}"><b>${n}</b>${rot}</button>`;
+  const corpo = chaves.map(g => {
+    const l = grupos[g].sort((a, b) => (aberta(b) - aberta(a)) || porPos(a, b)), k = soma(l, kgProg);
+    let tit, info = `${l.length} ${l.length === 1 ? 'ordem' : 'ordens'} · ${t1(k)}`, cls = '';
+    if (g === '0') { tit = 'Passou do dia programado'; cls = 'ruim'; }
+    else if (g === 'z') tit = 'Sem data';
+    else {
+      tit = (g === h ? 'Hoje, ' : g === somaDias(h, 1) ? 'Amanhã, ' : '') + dCurto(g);
+      if (cap && g >= h && !q) { const p = Math.round((c[g] || 0) / cap.kg * 100); if (p) { info += ` · ${p}% da máquina`; cls = p > 100 ? 'ruim' : p >= 85 ? 'quase' : ''; } }
+    }
+    return `<section class="grupo"><h3 class="${cls}" ${/^\d{4}/.test(g) && g >= h ? `data-solta="${g}"` : ''}><span>${tit}</span><small>${info}</small></h3>${l.map(linhaOrdem).join('')}</section>`;
+  }).join('');
+
+  el.innerHTML = `<div class="placas">${MAQS.map(placaMaquina).join('')}</div>
+    <div class="chips">${chip('', 'em aberto', ab.length)}${chip('atrasadas', 'passaram do dia', atras.length, atras.length ? 'ruim' : '')}${chip('semdata', 'sem data', semData.length)}${chip('estourados', estour.length === 1 ? 'dia não cabe' : 'dias não cabem', estour.length, estour.length ? 'ruim' : '')}<span class="chip fixo"><b>${t1(soma(sete, i => i.kgBoa ?? kgProg(i)))}</b>prontas em 7 dias</span></div>
+    ${reguaDias(m, ab)}
+    ${cap ? `<p class="nota legenda">Cada barra é o que está programado no dia contra o que a ${m} mm faz por dia (${t1(cap.kg)}, ${cap.origem}). O que passa de 100% escorre para os dias seguintes. Toque num dia para ver só ele.</p>` : ''}
+    <div class="barra acao">
+      <input type="search" id="fBusca" placeholder="Buscar cliente, pedido ou medida" value="${esc(Fila.busca)}" aria-label="Buscar">
+      ${Fila.dia ? `<button class="s" data-todos>Ver todos os dias</button>` : ''}
+      ${podeMarcarDia() && EU.perfil !== 'producao' ? '<button class="s" data-parou>A máquina parou</button>' : ''}
+      ${podeProgramar() ? '<button class="b" data-novo>+ Pedido</button>' : ''}
     </div>
-    <div class="fila">${cols}<button class="s mais" id="fMais">+ 14 dias</button></div>
-    <p class="nota">${podeProgramar() ? 'Para criar, digite no pé do dia e aperte Enter. Arraste o cartão para mudar o dia ou a ordem, e solte em cima de 75 ou 120 para trocar de máquina. No celular, toque no cartão. ' : ''}O círculo marca a ordem como feita.</p>`;
-  const f = el.querySelector('.fila');
-  f.scrollLeft = antes;
-  el.querySelector('#fFeitos').onclick = () => { Fila.feitos = !Fila.feitos; render(); };
-  el.querySelector('#fMais').onclick = () => { Fila.dias += 14; render(); };
+    ${Fila.dia && !q ? resumoDoDia(m, Fila.dia, lista) : ''}
+    ${Fila.sel.size ? `<div class="lote"><b>${Fila.sel.size} ${Fila.sel.size === 1 ? 'selecionada' : 'selecionadas'} · ${t1(soma(ab.filter(i => Fila.sel.has(i.id)), kgProg))}</b><label>Passar para <input type="date" id="loteDia"></label><button class="x" data-limpar>limpar</button></div>` : ''}
+    <div class="ordens">${corpo || `<div class="vazio">${q ? 'Nada encontrado nesta máquina.' : 'Nada por aqui.'}</div>`}</div>`;
+
+  const r = el.querySelector('.regua'); r.scrollLeft = antes;
+  const on = (s, f) => el.querySelectorAll(s).forEach(f);
+  on('[data-maq]', x => x.onclick = () => escolherMaq(x.dataset.maq));
+  on('[data-filtro]', x => x.onclick = () => { Fila.filtro = x.dataset.filtro; Fila.dia = ''; Fila.busca = ''; render(); });
+  on('.regua .d', x => x.onclick = () => { Fila.dia = Fila.dia === x.dataset.dia ? '' : x.dataset.dia; Fila.busca = ''; Prod.data = Fila.dia || h; Prod.maq = m; render(); });
+  on('[data-todos]', x => x.onclick = () => { Fila.dia = ''; render(); });
+  on('[data-abrir]', x => x.onclick = () => abrirFicha(x.dataset.abrir));
+  on('[data-baixa]', x => x.onclick = () => darBaixa(x.dataset.baixa));
+  on('[data-novo]', x => x.onclick = novoPedido);
+  on('[data-parou]', x => x.onclick = maquinaParou);
+  on('[data-parada]', x => x.onclick = novaParada);
+  on('[data-hora]', x => x.onclick = novaHora);
+  on('[data-liberar]', x => x.onclick = () => { DB.paradas = DB.paradas.filter(p => !(p.diaTodo && p.maquina === m && p.data === Fila.dia)); salvar(); render(); });
+  on('[data-limpar]', x => x.onclick = () => { Fila.sel.clear(); render(); });
+  on('[data-sel]', x => x.onchange = () => { x.checked ? Fila.sel.add(x.dataset.sel) : Fila.sel.delete(x.dataset.sel); x.blur(); render(); });
+  const lote = el.querySelector('#loteDia');
+  if (lote) lote.onchange = () => {
+    const d = lote.value; if (!d) return;
+    let p = proxPos(m, d);
+    for (const i of ab.filter(i => Fila.sel.has(i.id)).sort(porPos)) { i.data = d; i.pos = p; p += 1024; }
+    const n = Fila.sel.size; Fila.sel.clear(); lote.blur(); salvar(); render(); toast(`${n} ${n === 1 ? 'ordem passou' : 'ordens passaram'} para ${dCurto(d)}`);
+  };
   const b = el.querySelector('#fBusca');
   b.oninput = () => { Fila.busca = b.value; render(); const n = $('#fBusca'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
-  el.querySelectorAll('[data-maq]').forEach(x => x.onclick = () => { Fila.maq = x.dataset.maq; render(); });
-  el.querySelectorAll('[data-feito]').forEach(x => x.onclick = () => marcarFeito(x.dataset.feito));
-  el.querySelectorAll('[data-abrir]').forEach(x => x.onclick = () => abrirCartao(x.dataset.abrir));
-  el.querySelectorAll('[data-novo]').forEach(x => x.onsubmit = ev => criarRapido(ev, x.dataset.novo));
-  el.querySelectorAll('[data-marcar]').forEach(x => x.onchange = () => marcarDia(x.dataset.marcar, x.value));
 
-  el.querySelectorAll('.fc[draggable]').forEach(c => {
-    c.ondragstart = ev => { Fila.arrastando = c.dataset.id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', c.dataset.id); };
-    c.ondragend = () => { Fila.arrastando = null; el.querySelectorAll('.alvo').forEach(a => a.classList.remove('alvo')); };
+  on('.lin[draggable]', x => {
+    x.ondragstart = ev => { Fila.arrastando = x.dataset.id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', x.dataset.id); };
+    x.ondragend = () => { Fila.arrastando = null; on('.alvo', a => a.classList.remove('alvo')); };
   });
-  const alvoDe = (n, aoSoltar) => {
-    n.ondragover = ev => { if (Fila.arrastando) { ev.preventDefault(); n.classList.add('alvo'); } };
-    n.ondragleave = () => n.classList.remove('alvo');
-    n.ondrop = ev => {
-      ev.preventDefault();
-      const id = Fila.arrastando; Fila.arrastando = null;
-      if (id) aoSoltar(id, ev.target.closest('.fc')?.dataset.id);
-    };
+  const alvo = (x, soltar) => {
+    x.ondragover = ev => { if (Fila.arrastando) { ev.preventDefault(); x.classList.add('alvo'); } };
+    x.ondragleave = () => x.classList.remove('alvo');
+    x.ondrop = ev => { ev.preventDefault(); const id = Fila.arrastando; Fila.arrastando = null; if (id) soltar(id); };
   };
-  el.querySelectorAll('.dia[data-dia]').forEach(n => alvoDe(n, (id, antesDe) => moverPara(id, Fila.maq, n.dataset.dia, antesDe)));
-  el.querySelectorAll('[data-maq]').forEach(n => alvoDe(n, id => { moverPara(id, n.dataset.maq, acharItem(id).data || ''); toast('Passou para a ' + n.dataset.maq + ' mm'); }));
+  if (podeProgramar()) {
+    on('.regua .d', x => alvo(x, id => moverPara(id, m, x.dataset.dia)));
+    on('[data-solta]', x => alvo(x, id => moverPara(id, m, x.dataset.solta)));
+    on('.lin[draggable]', x => alvo(x, id => { const t = acharItem(x.dataset.id); moverPara(id, m, t.data || '', t.id); }));
+    on('.placa', x => alvo(x, id => { moverPara(id, x.dataset.maq, acharItem(id).data || ''); toast('Passou para a ' + x.dataset.maq + ' mm'); }));
+  }
+};
+
+// ---------- Pedidos ----------
+TELAS.pedidos = el => {
+  const h = hoje(), q = Fila.pedBusca.toLowerCase().trim(), g = {};
+  for (const i of DB.itens) {
+    const k = i.pedido || 'sem nº · ' + (i.cliente || '?');
+    (g[k] ||= { num: k, itens: [] }).itens.push(i);
+  }
+  const todos = Object.values(g).map(p => {
+    const ab = p.itens.filter(aberta), kt = soma(p.itens, kgProg), kf = soma(p.itens.filter(i => !aberta(i)), kgProg);
+    const datas = ab.map(i => i.data).filter(Boolean).sort();
+    return { ...p, ab: ab.length, kt, feito: kt ? kf / kt * 100 : (ab.length ? 0 : 100), cliente: p.itens[0].cliente || 'sem cliente', maqs: [...new Set(p.itens.map(i => i.maquina))].sort(), fim: datas.at(-1) || '', atrasado: datas.length && datas[0] < h, semData: ab.length && datas.length < ab.length };
+  });
+  const F = { abertos: p => p.ab, atrasados: p => p.atrasado, prontos: p => !p.ab, todos: () => true };
+  let lista = todos.filter(p => q ? [p.num, ...p.itens.flatMap(i => [i.cliente, produtoDe(i)])].join(' ').toLowerCase().includes(q) : F[Fila.ped](p))
+    .sort((a, b) => Fila.ped === 'prontos' ? b.num.localeCompare(a.num) : (a.fim || '9').localeCompare(b.fim || '9'));
+  const chip = (k, rot) => `<button class="chip ${k === Fila.ped && !q ? 'on' : ''} ${k === 'atrasados' ? 'ruim' : ''}" data-ped="${k}"><b>${todos.filter(F[k]).length}</b>${rot}</button>`;
+  el.innerHTML = topo('Pedidos', 'Onde está o pedido de cada cliente') + `
+    <div class="chips">${chip('abertos', 'em aberto')}${chip('atrasados', 'passaram do dia')}${chip('prontos', 'prontos')}${chip('todos', 'todos')}</div>
+    <div class="barra acao"><input type="search" id="pBusca" placeholder="Buscar cliente, nº do pedido ou medida" value="${esc(Fila.pedBusca)}" aria-label="Buscar">
+      <button class="s" onclick="location.hash='comercial'">Análises</button>
+      ${podeProgramar() ? '<button class="b" data-novo>+ Pedido</button>' : ''}</div>
+    <div class="ordens pedidos">${lista.length ? lista.map(p => `<details class="pedido" data-num="${esc(p.num)}" ${p.num === Fila.aberto ? 'open' : ''}><summary>
+        <span class="cli"><b>${esc(p.cliente)}</b><small>${esc(p.num)} · ${p.maqs.map(m => m + ' mm').join(' e ')} · ${p.itens.length} ${p.itens.length === 1 ? 'item' : 'itens'}</small></span>
+        <span class="kgs">${t1(p.kt)}</span>
+        <span class="prog"><span><i style="width:${p.feito}%"></i></span><small>${fmt(p.feito)}% pronto</small></span>
+        <span class="est ${!p.ab ? 'feita' : p.atrasado ? 'ruim' : ''}">${!p.ab ? 'Pronto' : p.atrasado ? 'Passou do dia' : p.fim ? 'Termina ' + dCurto(p.fim) + (p.semData ? ' + itens sem data' : '') : 'Sem data'}</span>
+      </summary>${p.itens.sort((a, b) => (a.data || '9').localeCompare(b.data || '9')).map(linhaOrdem).join('')}</details>`).join('') : '<div class="vazio">Nenhum pedido aqui.</div>'}</div>`;
+  const on = (s, f) => el.querySelectorAll(s).forEach(f);
+  on('[data-ped]', x => x.onclick = () => { Fila.ped = x.dataset.ped; Fila.pedBusca = ''; render(); });
+  on('[data-novo]', x => x.onclick = novoPedido);
+  on('[data-abrir]', x => x.onclick = () => abrirFicha(x.dataset.abrir));
+  on('[data-baixa]', x => x.onclick = () => darBaixa(x.dataset.baixa));
+  on('details.pedido', x => x.ontoggle = () => { if (x.open) Fila.aberto = x.dataset.num; else if (Fila.aberto === x.dataset.num) Fila.aberto = ''; });
+  on('.lin', x => x.removeAttribute('draggable'));
+  on('.lin .sel', x => x.replaceWith(document.createElement('span')));
+  const b = el.querySelector('#pBusca');
+  b.oninput = () => { Fila.pedBusca = b.value; render(); const n = $('#pBusca'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+};
+
+// ---------- Minha máquina (operador, celular) ----------
+TELAS.maquina = el => {
+  const m = Fila.maq, h = hoje(), cap = capacidade(m);
+  const ab = DB.itens.filter(i => i.maquina === m && aberta(i) && i.data).sort((a, b) => (b.status === 'processo') - (a.status === 'processo') || a.data.localeCompare(b.data) || porPos(a, b));
+  const agora = ab[0], depois = ab.slice(1, 9);
+  const feitoHoje = soma(DB.itens.filter(i => i.maquina === m && !aberta(i) && i.dataFim === h), i => i.kgBoa ?? kgProg(i));
+  const roda = agora?.status === 'processo', p = roda ? Math.min(100, (agora.kgFeito || 0) / (kgProg(agora) || 1) * 100) : 0;
+  el.innerHTML = `<div class="operador">
+    <div class="seg">${MAQS.map(x => `<button class="${x === m ? 'on' : ''}" data-maq="${x}">${x} mm</button>`).join('')}</div>
+    <div class="hojeop"><span>Hoje</span><b>${t1(feitoHoje)}${cap ? ` de ${t1(cap.kg)}` : ''}</b><span class="trilho"><i style="width:${cap ? Math.min(100, feitoHoje / cap.kg * 100) : 0}%"></i></span></div>
+    ${agora ? `<div class="agora">
+      <div class="olho">${roda ? `Rodando desde ${esc(agora.horaInicio || '')}` : agora.data < h ? 'A próxima · passou do dia' : agora.data === h ? 'A próxima · hoje' : 'A próxima · ' + dCurto(agora.data)}</div>
+      <div class="medida">${esc(produtoDe(agora).replace(/^Lona /, ''))}</div>
+      <div class="quem">${esc(agora.cliente || 'sem cliente')}${agora.pedido ? ' · ' + esc(agora.pedido) : ''}</div>
+      <div class="quanto">${agora.bobinas ? `<b>${fmt(agora.bobinas)}</b> bobinas · ` : ''}<b>${kg(kgProg(agora))}</b></div>
+      ${roda ? `<span class="trilho"><i style="width:${p}%"></i></span><div class="quanto">${kg(agora.kgFeito || 0)} feitos</div>` : ''}
+      ${agora.obs && !agora.trello ? `<div class="quem">${esc(agora.obs)}</div>` : ''}
+      <div class="grandes">${roda ? `<button class="b" data-ac="baixa">Pronta</button><button class="s" data-ac="apontar">Apontar kg</button>` : `<button class="b" data-ac="comecar">Começar</button><button class="s" data-ac="baixa">Já está pronta</button>`}<button class="s" data-ac="parou">Parou</button></div>
+    </div>` : '<div class="vazio">Nada programado nesta máquina.</div>'}
+    ${depois.length ? `<h2>Depois</h2><div class="depois">${depois.map((i, n) => `<button data-abrir="${i.id}"><i>${n + 1}</i><span><b>${esc(produtoDe(i).replace(/^Lona /, ''))}</b><small>${esc(i.cliente || 'sem cliente')} · ${dCurto(i.data)}</small></span><em>${kg(kgProg(i))}</em></button>`).join('')}</div>` : ''}
+  </div>`;
+  el.querySelectorAll('[data-maq]').forEach(x => x.onclick = () => escolherMaq(x.dataset.maq));
+  el.querySelectorAll('[data-abrir]').forEach(x => x.onclick = () => abrirFicha(x.dataset.abrir));
+  el.querySelectorAll('.grandes [data-ac]').forEach(x => x.onclick = () => ({
+    comecar: () => comecar(agora.id), baixa: () => darBaixa(agora.id), apontar: () => apontar(agora.id),
+    parou: () => { Prod.data = h; Prod.maq = m; novaParada(); }
+  })[x.dataset.ac]());
 };

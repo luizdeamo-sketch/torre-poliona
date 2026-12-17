@@ -100,16 +100,19 @@ function graficoLinha(rotulos, v, nome) {
 
 // Rotas
 const TELAS = {}, MENU = [
-  ['apresentacao', 'Apresentação'], ['programacao', 'Programação'], ['producao', 'Produção do dia'], ['comercial', 'Comercial + PCP'],
-  ['financeiro', 'Financeiro'], ['dados', 'Dados e Trello'], ['pessoas', 'Pessoas'], ['sugestoes', 'Sugestões']
-];
+  ['apresentacao', 'Apresentação'], ['fabrica', 'Fábrica'], ['pedidos', 'Pedidos'], ['maquina', 'Minha máquina'],
+  ['financeiro', 'Caixa e Lucro'], ['sugestoes', 'Sugestões']
+], ENGRENAGEM = [['dados', 'Dados e Trello'], ['pessoas', 'Pessoas']];
 function render() {
-  const rota = location.hash.slice(1) || (localStorage.getItem(CHAVE + '-viu') ? 'producao' : 'apresentacao');
   if (!EU) return;
   const pode = PERFIS[EU.perfil];
+  const rota = location.hash.slice(1) || (localStorage.getItem(CHAVE + '-viu') ? pode[1] : 'apresentacao');
   const id = TELAS[rota] && pode.includes(rota) ? rota : pode[1];
   localStorage.setItem(CHAVE + '-viu', '1');
-  $('#menu').innerHTML = MENU.filter(([k]) => pode.includes(k)).map(([k, t]) => `<a href="#${k}" class="${k === id ? 'on' : ''}">${t}</a>`).join('') + '<a href="javascript:sair()">Sair</a>';
+  const link = ([k, t]) => `<a href="#${k}" class="${k === id ? 'on' : ''}">${t}</a>`;
+  const ordem = MENU.filter(([k]) => pode.includes(k)).sort((x, y) => pode.indexOf(x[0]) - pode.indexOf(y[0]));
+  $('#menu').innerHTML = ordem.map(link).join('') +
+    `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k)).map(link).join('')}<a href="javascript:sair()">Sair</a></div></details>`;
   TELAS[id]($('#tela'));
 }
 const topo = (olho, titulo) => `<div class="topo"><div class="olho">${olho}</div><h1>${titulo}</h1></div>`;

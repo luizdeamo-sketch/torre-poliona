@@ -1,27 +1,27 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-5';
-const NOVIDADES = { '20261217-5': ['Os dois quadros do Trello já estão aqui dentro, com o histórico.', 'Até a migração terminar, a Torre pode buscar o que mudou no Trello todo dia às 6h, ou na hora, em Dados e Trello.'] };
+const VERSAO = '20261217-6';
+const NOVIDADES = { '20261217-6': ['O sistema foi refeito. A tela Fábrica diz até que dia cada máquina está vendida e em que dia um pedido novo cabe.', 'Pedidos mostra o pedido inteiro de cada cliente: quanto já saiu e quando termina.', 'Na fábrica, Minha máquina mostra no celular o que rodar agora. Quando ficou pronto, é um toque em Pronta.', 'Máquina parou? Um botão empurra a fila e diz quais clientes avisar.'] };
 
 TELAS.apresentacao = el => {
-  el.innerHTML = `<div class="hero"><h1>A fábrica inteira numa tela. <em>Poliona não te deixa na mão.</em></h1>
-    <p>Esta é a Torre de Controle - Poliona: o lugar onde o pedido que o comercial fechou, a bobina que sai da 75 ou da 120 e o dinheiro que entra no caixa são a mesma história. Ela nasce do jeito que a fábrica já trabalha nos dois quadros do Trello, e acrescenta o que o Trello não faz: somar os kg, medir refugo e parada, calcular prazo, margem e caixa.</p>
+  el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>
+    <p>Esta é a Torre de Controle - Poliona. O Trello diz em que dia está o cartão. A Torre diz quando o pedido fica pronto e se ele cabe na máquina, comparando o que está programado com o que a 75 e a 120 de fato produzem por dia.</p>
     <button class="b" onclick="location.hash=PERFIS[EU.perfil][1]">Começar</button></div>
   <h2>Como a torre foi montada na Poliona (método Capacity Case)</h2>
   <div class="tres">
-    <div class="caixa"><b>1. Lê</b><p>Os quadros 75 MM e 120 mm: medida da bobina, kg, quantidade, cliente, nº do pedido, dia programado, etiqueta financeira e o que a produção já marcou como feito.</p></div>
-    <div class="caixa"><b>2. Junta</b><p>Cada linha de pedido vira uma ordem só, que aparece no quadro do dia, na carteira comercial, na capacidade das máquinas, na margem e nos rankings. Digita uma vez.</p></div>
-    <div class="caixa"><b>3. Cria</b><p>O que falta para decidir: cumprimento do programado, refugo, tempo parado, lead time, OTIF, ocupação, curva ABC, DRE, balanço e caixa projetado.</p></div>
+    <div class="caixa"><b>1. Lê</b><p>Os quadros 75 MM e 120 mm: medida, kg da bobina, quantidade, cliente, nº do pedido, dia programado, etiqueta e o que já foi produzido.</p></div>
+    <div class="caixa"><b>2. Junta</b><p>Cada linha vira uma ordem só, que aparece na carga da máquina, no pedido do cliente e na tela do operador. Digita uma vez.</p></div>
+    <div class="caixa"><b>3. Cria</b><p>O que o Trello não tem: o ritmo real de cada máquina, os dias que não cabem, até quando a fábrica está vendida e o primeiro dia livre para um pedido novo.</p></div>
   </div>
   <h2>Como se usa no dia a dia</h2>
   <div class="tres">
-    <div class="caixa"><b>PCP</b><p>Trabalha na Programação, que substitui o Trello: digita a ordem no pé do dia, arrasta para reprogramar e vê o total de kg de cada dia. A torre avisa quando há sobrecarga em Capacidade x Demanda.</p></div>
-    <div class="caixa"><b>Produção</b><p>Vê a fila da máquina na Programação e clica no círculo quando a ordem fica pronta. Na Produção do dia aponta os kg, a quantidade boa e o refugo. Paradas e kg por hora ficam nos botões de cima.</p></div>
-    <div class="caixa"><b>Comercial</b><p>Informa valor, data prometida, faturamento e entrega real. Lead time, OTIF, ticket e rankings saem daí.</p></div>
-    <div class="caixa"><b>Financeiro e diretoria</b><p>Lança caixa, contas futuras, DRE do mês e saldos do balanço. O alerta aparece se o caixa projetado ficar negativo.</p></div>
+    <div class="caixa"><b>PCP</b><p>Abre a Fábrica. Lança o pedido e a Torre sugere máquina e dia. Para reprogramar, arrasta a ordem até o dia ou toca nela. Se a máquina parar, um botão empurra a fila e lista os clientes para avisar.</p></div>
+    <div class="caixa"><b>Produção</b><p>Abre Minha máquina no celular: o que rodar agora e o que vem depois. Toca em Começar, e em Pronta quando terminar.</p></div>
+    <div class="caixa"><b>Comercial</b><p>Abre Pedidos: quanto do pedido já saiu e quando termina. Antes de prometer prazo, vê na Fábrica o primeiro dia em que cabe.</p></div>
+    <div class="caixa"><b>Financeiro e diretoria</b><p>Caixa e Lucro: caixa realizado e projetado, DRE e balanço. O alerta aparece se o caixa projetado ficar negativo.</p></div>
   </div>
   <h2>O que está sendo construído</h2>
-  <div class="caixa">Versão nova toda segunda-feira. As pessoas mandam sugestões de segunda a quarta, temos a reunião na quinta, trabalhamos na quinta e na sexta, e a melhoria sai na segunda. O que impede usar o sistema é urgente e se resolve em até 48 horas. Cada pessoa entra com o seu login e vê o que é da sua função; o que a fábrica aponta aparece no escritório.</div>
-  <p class="nota">Nenhum número desta torre é de exemplo: o que não foi informado aparece como "a informar". Método Torre de Controle · Capacity Case · capacitycase.com.br</p>`;
+  <div class="caixa">Versão nova toda segunda-feira. As pessoas mandam sugestões de segunda a quarta, temos a reunião na quinta, trabalhamos na quinta e na sexta, e a melhoria sai na segunda. O que impede usar o sistema é urgente e se resolve em até 48 horas. Cada pessoa entra com o seu login e vê o que é da sua função.</div>
+  <p class="nota">Nenhum número desta torre é de exemplo. As previsões usam o ritmo dos dias já produzidos e trabalham de segunda a sábado, fora folgas e feriados marcados. Método Torre de Controle · Capacity Case · capacitycase.com.br</p>`;
 };
 
 // ---------- Importação do Trello (arquivo JSON exportado pelo próprio Trello) ----------

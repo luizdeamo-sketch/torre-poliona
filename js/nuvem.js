@@ -9,11 +9,12 @@ let fila = Promise.resolve();
 
 const LISTAS = ['itens', 'clientes', 'horas', 'paradas', 'devolucoes', 'lancamentos', 'contas'];
 const MAPAS = ['dre', 'balanco', 'caixaPassado', 'produtos'];
+// a segunda tela de cada lista é a de entrada do perfil
 const PERFIS = {
-  gestor: ['apresentacao', 'programacao', 'producao', 'comercial', 'financeiro', 'dados', 'pessoas', 'sugestoes'],
-  pcp: ['apresentacao', 'programacao', 'producao', 'comercial', 'dados', 'sugestoes'],
-  producao: ['apresentacao', 'programacao', 'producao', 'sugestoes'],
-  comercial: ['apresentacao', 'programacao', 'producao', 'comercial', 'sugestoes'],
+  gestor: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'financeiro', 'sugestoes', 'dados', 'pessoas', 'comercial'],
+  pcp: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'sugestoes', 'dados', 'comercial'],
+  producao: ['apresentacao', 'maquina', 'fabrica', 'sugestoes'],
+  comercial: ['apresentacao', 'pedidos', 'fabrica', 'sugestoes', 'comercial'],
   financeiro: ['apresentacao', 'financeiro', 'sugestoes']
 };
 const NOME_PERFIL = { gestor: 'Gestor (vê tudo)', pcp: 'PCP', producao: 'Produção', comercial: 'Comercial', financeiro: 'Financeiro' };
