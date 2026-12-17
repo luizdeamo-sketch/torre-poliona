@@ -1,6 +1,6 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-8';
-const NOVIDADES = { '20261217-8': ['Pedido que o cliente agendou ficou separado da fila: a máquina mostra até quando vai a fila e, à parte, o que está agendado.', 'Para marcar, abra a ordem (ou selecione várias) e informe o dia em que o cliente quer receber.', 'A Torre avisa se algum pedido agendado não vai ficar pronto no dia combinado.'] };
+const VERSAO = '20261217-9';
+const NOVIDADES = { '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'] };
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>
@@ -28,7 +28,7 @@ TELAS.apresentacao = el => {
 const COR_ETIQUETA = { yellow: 'Cresol', red: 'Gold', purple: 'À vista - pago', green: 'Firenze', green_dark: 'Firenze', blue: 'A receber', sky: 'A receber', black: 'OUB', black_dark: 'OUB' };
 const SEPARADOR = /^\s*(FERIADO|FOLGA|MANUTEN|ETIQUETA|Total de Produ|https?:)|PREVIS/i;
 function lerTitulo(nome) {
-  const m = nome.match(/(\d+(?:[.,]\d+)?)\s*m?\s*x\s*(\d+)\s*m?\s*x\s*(\d+)\s*(?:kg)?\s*[-–]?\s*(?:\([^)]*\))?\s*[-–]?\s*(\d{1,3}(?:\.\d{3})+|\d+)/i);
+  const m = nome.match(/(\d+(?:[.,]\d+)?)\s*m?\s*x\s*(\d+)\s*m?\s*x\s*(\d+)\s*(?:kg)?\s*[-–=]?\s*(?:\([^)]*\))?\s*[-–=]?\s*(\d{1,3}(?:\.\d{3})+|\d+)/i);
   if (!m) return null;
   const resto = nome.slice(m.index + m[0].length);
   const ped = resto.match(/\b\d{5,6}\b(?:\s*[\/+-]\s*\d{5,6}\b)*/);

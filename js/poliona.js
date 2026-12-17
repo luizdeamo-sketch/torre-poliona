@@ -67,7 +67,10 @@ function materiaPrima() {
   if (!mp || mp.kg == null) return null;
   const maqs = MAQS.map(m => ({ m, cap: capacidade(m), c: cargaPorDia(m), fila: 0 }));
   if (maqs.some(x => !x.cap)) return null;
-  let saldo = mp.kg, d = hoje(), total = soma(maqs, x => soma(Object.values(x.c), v => v)), usado = 0, acaba = null;
+  const rodou = soma(DB.itens.filter(i => !aberta(i) && i.dataFim > mp.em && i.dataFim <= hoje()), i => (i.kgBoa ?? kgProg(i) ?? 0) + (i.refugo || 0));
+  const chegou = soma((mp.chegadas || []).filter(x => x.data > mp.em && x.data < hoje()), x => x.kg);
+  const hojeTem = Math.max(0, mp.kg + chegou - rodou);
+  let saldo = hojeTem, d = hoje(), total = soma(maqs, x => soma(Object.values(x.c), v => v)), usado = 0, acaba = null;
   const chegadas = (mp.chegadas || []).filter(x => x.data >= d);
   for (let k = 0; k < 400 && usado < total - 1; k++, d = somaDias(d, 1)) {
     saldo += soma(chegadas.filter(x => x.data === d), x => x.kg);
@@ -79,7 +82,7 @@ function materiaPrima() {
     }
     if (!acaba && saldo < 0) acaba = d;
   }
-  return { saldo: mp.kg, em: mp.em, chegadas, total, acaba, falta: Math.max(0, total - mp.kg - soma(chegadas, x => x.kg)) };
+  return { saldo: hojeTem, informado: mp.kg, em: mp.em, chegadas, total, acaba, falta: Math.max(0, total - hojeTem - soma(chegadas, x => x.kg)) };
 }
 function faixaMaterial() {
   const pode = ['gestor', 'pcp'].includes(EU.perfil), r = materiaPrima();
@@ -87,11 +90,11 @@ function faixaMaterial() {
   if (!r) return `<div class="material"><span><b>Matéria-prima</b> Informe quantas toneladas tem hoje e a Torre diz até que dia dá para rodar.</span>${botao}</div>`;
   const frase = r.acaba ? `<b class="ruim">Matéria-prima acaba ${r.acaba === hoje() ? 'hoje' : dCurto(r.acaba)}.</b> Faltam ${t1(r.falta)} para a fila inteira.` : `<b>Matéria-prima dá para a fila inteira.</b> A fila pede ${t1(r.total)}.`;
   const mix = FABRICA.mistura.map(([n, p]) => `${n} ${t1(r.total * p)}`).join(' · ');
-  return `<div class="material ${r.acaba ? 'alerta' : ''}"><span>${frase} Saldo informado: ${t1(r.saldo)} em ${dBR(r.em)}${r.chegadas.length ? `, mais ${t1(soma(r.chegadas, x => x.kg))} para chegar` : ''}.<small>A fila inteira pede, pela mistura de sempre: ${mix}.</small></span>${botao}</div>`;
+  return `<div class="material ${r.acaba ? 'alerta' : ''}"><span>${frase} ${r.em === hoje() ? `Saldo informado hoje: ${t1(r.saldo)}` : `Estimado hoje: ${t1(r.saldo)} (contados ${t1(r.informado)} em ${dBR(r.em)}, menos o que rodou desde então)`}${r.chegadas.length ? `, mais ${t1(soma(r.chegadas, x => x.kg))} para chegar` : ''}.<small>A fila inteira pede, pela mistura de sempre: ${mix}.</small></span>${botao}</div>`;
 }
 function editarMaterial() {
   const mp = DB.config.material || {}, c = [...(mp.chegadas || []).filter(x => x.data >= hoje()), {}, {}, {}].slice(0, 3);
-  const ini = { t: mp.kg != null ? mp.kg / 1000 : '' };
+  const r = materiaPrima(), ini = { t: mp.kg != null ? Math.round((r ? r.saldo : mp.kg) / 100) / 10 : '' };
   c.forEach((x, n) => { ini['d' + n] = x.data || ''; ini['t' + n] = x.kg ? x.kg / 1000 : ''; });
   const campos = [['t', 'Matéria-prima que tem hoje (toneladas)', 'number']];
   for (let n = 0; n < 3; n++) campos.push(['d' + n, `Chegada ${n + 1}: dia`, 'date'], ['t' + n, `Chegada ${n + 1}: toneladas`, 'number']);

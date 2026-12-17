@@ -276,3 +276,63 @@ table.prev input,table.prev select{width:auto;text-align:left;min-width:0;max-wi
 .est.agenda{color:#2563b0}
 .placa .sub+.sub{font-size:13px;opacity:.85}
 .lote{flex-wrap:wrap}
+
+/* linha do tempo dos pedidos */
+.tl{background:#fff;border-radius:20px;overflow:hidden}
+.tl-eixo,.tlp summary{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr) 150px;gap:14px;align-items:center;padding:0 16px}
+.tl-eixo{min-height:36px;border-bottom:1px solid #f0e7db}
+.tl-eixo .sem{display:grid;grid-template-columns:repeat(8,1fr);font-size:12px;color:var(--suave)}
+.tl-eixo .sem span.on{color:var(--preto);font-weight:700}
+.tlp{border-top:1px solid #f0e7db}
+.tlp summary{list-style:none;cursor:pointer;min-height:56px}
+.tlp summary::-webkit-details-marker{display:none}
+.tlp summary:hover,.tlp[open] summary{background:var(--claro)}
+.tlp .quem{display:flex;flex-direction:column;min-width:0}
+.tlp .quem b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlp small{font-size:12px;color:var(--suave)}
+.tlp .trk{position:relative;display:block;height:26px;border-radius:8px;background:repeating-linear-gradient(90deg,#faf6f0 0,#faf6f0 12.5%,#f4ece1 12.5%,#f4ece1 25%);overflow:hidden}
+.trk i,.tl-leg i.b{position:absolute;top:8px;height:10px;border-radius:99px;background:var(--preto)}
+.trk i.r,.tl-leg i.b.r{background:repeating-linear-gradient(45deg,#b3261e 0 5px,#cf5a52 5px 10px)}
+.trk s{position:absolute;top:9px;width:8px;height:8px;margin-left:-4px;border-radius:99px;background:#fff;border:2px solid var(--preto);box-sizing:border-box}
+.trk s.ok{background:#2f8f4e;border-color:#2f8f4e}
+.trk u,.tl-leg i.u{position:absolute;top:7px;width:12px;height:12px;margin-left:-6px;background:#2563b0;transform:rotate(45deg);border-radius:2px}
+.trk .agora-l{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#e0531f;opacity:.75}
+.tlp .sai{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.tlp .sai b{font-size:13px}
+.tlp .sai.ruim b,.tlp .sai.ruim small{color:var(--verm)}
+.tlp .sai.feita b{color:var(--verde)}
+.tlp .sai.agenda b{color:#2563b0}
+.tlp .acoes{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 16px 14px;background:var(--claro)}
+.tlp .acoes label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--suave)}
+.tlp .acoes .b,.tlp .acoes .s{min-height:42px}
+.tlp .lin{grid-template-columns:4px minmax(0,1fr) auto}
+.tl-leg i{position:static!important;display:inline-block;vertical-align:middle;margin:0 6px 2px 14px}
+.tl-leg i.b{width:26px}.tl-leg i:first-child{margin-left:0}
+.tl-leg i.u{width:10px;height:10px;margin-left:14px}
+.desfazer{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;display:flex;gap:14px;align-items:center;background:var(--preto);color:var(--creme);border-radius:14px;padding:8px 8px 8px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}
+.desfazer button{min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#b8410f;color:#fff;font:600 14px Inter,Arial,sans-serif;cursor:pointer}
+details.grupo>summary{list-style:none;cursor:pointer}
+details.grupo>summary::-webkit-details-marker{display:none}
+details.grupo>summary h3{pointer-events:auto}
+details.grupo>summary h3 span::after{content:"  +";color:var(--suave);font-weight:400}
+details.grupo[open]>summary h3 span::after{content:"  −"}
+.lote{position:fixed;left:16px;right:86px;bottom:16px;margin:0;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.lote .b{min-height:42px}
+@media(min-width:901px){
+  .operador{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px;align-items:start}
+  .operador .seg{justify-self:start}
+  .operador .hojeop{align-self:center}
+  .operador .agora{padding:22px;border-radius:20px}
+  .operador .agora .medida{font-size:40px;letter-spacing:-1px}
+  .operador .agora .grandes{flex-direction:row}
+  .operador .agora .grandes .b,.operador .agora .grandes .s{flex:1;min-height:48px;font-size:15px;border-radius:12px}
+  .fila-op h2{margin:0 0 10px}
+  .operador .fila-op h2{margin:0 0 10px}
+}
+@media(max-width:900px){
+  .tl-eixo{display:none}
+  .tlp summary{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 12px}
+  .tlp .trk{grid-column:1/-1;grid-row:2;height:18px}
+  .tlp .trk i{top:4px}.tlp .trk s{top:5px}.tlp .trk u{top:3px}
+  .lote{left:8px;right:8px;bottom:80px}
+}

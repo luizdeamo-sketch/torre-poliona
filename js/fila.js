@@ -1,6 +1,6 @@
 // Fábrica, Pedidos e Minha máquina. A pergunta que o sistema responde: quando fica pronto e se cabe na máquina.
 // Tudo sai das mesmas ordens (DB.itens) e dos dias parados (DB.paradas com diaTodo). Desenho do conselho de 17/12/2026.
-const Fila = { maq: localStorage.getItem(CHAVE + '-maq') || '120', filtro: '', dia: '', busca: '', sel: new Set(), arrastando: null, ped: 'abertos', pedBusca: '', aberto: '' };
+const Fila = { maq: localStorage.getItem(CHAVE + '-maq') || '120', filtro: '', dia: '', busca: '', sel: new Set(), arrastando: null, ped: 'abertos', pedBusca: '', aberto: '', dias: new Set() };
 const MAQS = ['75', '120'];
 const COR_ETQ = { 'À vista - pago': '#7b4bb3', 'A receber': '#2563b0', 'Cresol': '#e0a800', 'Gold': '#c9372c', 'Firenze': '#2f8f4e', 'OUB': '#1c1917' };
 const podeProgramar = () => EU && ['gestor', 'pcp', 'comercial'].includes(EU.perfil);
@@ -339,7 +339,12 @@ TELAS.fabrica = el => {
       if (cap && g >= h && !q) { const p = Math.round((c[g] || 0) / cap.kg * 100); if (p) { info += ` · ${p}% da máquina`; cls = p > 100 ? 'ruim' : p >= 85 ? 'quase' : ''; } }
     }
     const dia = /^\d{4}/.test(g) && g >= h;
-    return `<section class="grupo"><h3 class="${cls}" ${dia ? `data-solta="${g}"` : ''}><span>${tit}</span><small>${info}</small></h3>${dia && !q && !Fila.filtro ? avisoTrocas(m, g, DB.itens.filter(i => i.maquina === m && aberta(i) && i.data === g)) : ''}${l.map(linhaOrdem).join('')}</section>`;
+    const miolo = `${dia && !q && !Fila.filtro ? avisoTrocas(m, g, DB.itens.filter(i => i.maquina === m && aberta(i) && i.data === g)) : ''}${l.map(linhaOrdem).join('')}`;
+    if (!q && !Fila.dia && !Fila.filtro && (g === 'z' || (dia && g > somaUteis(m, h, 2)))) {
+      const ab = Fila.dias.has(m + g);
+      return `<details class="grupo" data-g="${m + g}" ${ab ? 'open' : ''}><summary><h3 class="${cls}" ${dia ? `data-solta="${g}"` : ''}><span>${tit}</span><small>${info}</small></h3></summary>${ab ? miolo : ''}</details>`;
+    }
+    return `<section class="grupo"><h3 class="${cls}" ${dia ? `data-solta="${g}"` : ''}><span>${tit}</span><small>${info}</small></h3>${miolo}</section>`;
   }).join('');
 
   el.innerHTML = `<div class="placas">${MAQS.map(placaMaquina).join('')}</div>
@@ -354,7 +359,7 @@ TELAS.fabrica = el => {
       ${podeProgramar() ? '<button class="b" data-novo>+ Pedido</button>' : ''}
     </div>
     ${Fila.dia && !q ? resumoDoDia(m, Fila.dia, lista) : ''}
-    ${Fila.sel.size ? `<div class="lote"><b>${Fila.sel.size} ${Fila.sel.size === 1 ? 'selecionada' : 'selecionadas'} · ${t1(soma(ab.filter(i => Fila.sel.has(i.id)), kgProg))}</b><label>Passar para <input type="date" id="loteDia"></label><label>Cliente agendou para <input type="date" id="loteAg"></label><button class="x" data-limpar>limpar</button></div>` : ''}
+    ${Fila.sel.size ? `<div class="lote"><b>${Fila.sel.size} ${Fila.sel.size === 1 ? 'selecionada' : 'selecionadas'} · ${t1(soma(ab.filter(i => Fila.sel.has(i.id)), kgProg))}</b><button class="b" data-prontas>Marcar ${Fila.sel.size === 1 ? 'pronta' : Fila.sel.size + ' prontas'}</button><label>Passar para <input type="date" id="loteDia"></label><label>Cliente agendou para <input type="date" id="loteAg"></label><button class="x" data-limpar>limpar</button></div>` : ''}
     <div class="ordens">${corpo || `<div class="vazio">${q ? 'Nada encontrado nesta máquina.' : 'Nada por aqui.'}</div>`}</div>`;
 
   const r = el.querySelector('.regua'); r.scrollLeft = antes;
@@ -373,6 +378,8 @@ TELAS.fabrica = el => {
   on('[data-parada]', x => x.onclick = novaParada);
   on('[data-hora]', x => x.onclick = novaHora);
   on('[data-liberar]', x => x.onclick = () => { DB.paradas = DB.paradas.filter(p => !(p.diaTodo && p.maquina === m && p.data === Fila.dia)); salvar(); render(); });
+  on('details.grupo > summary', x => x.onclick = ev => { ev.preventDefault(); const k = x.parentElement.dataset.g; Fila.dias.has(k) ? Fila.dias.delete(k) : Fila.dias.add(k); render(); });
+  on('[data-prontas]', x => x.onclick = () => { const l = ab.filter(i => Fila.sel.has(i.id)); Fila.sel.clear(); marcarProntas(l); });
   on('[data-limpar]', x => x.onclick = () => { Fila.sel.clear(); render(); });
   on('[data-sel]', x => x.onchange = () => { x.checked ? Fila.sel.add(x.dataset.sel) : Fila.sel.delete(x.dataset.sel); x.blur(); render(); });
   const lote = el.querySelector('#loteDia');
@@ -408,48 +415,6 @@ TELAS.fabrica = el => {
   }
 };
 
-// ---------- Pedidos ----------
-TELAS.pedidos = el => {
-  const h = hoje(), q = Fila.pedBusca.toLowerCase().trim(), g = {};
-  for (const i of DB.itens) {
-    const k = i.pedido || 'sem nº · ' + (i.cliente || '?');
-    (g[k] ||= { num: k, itens: [] }).itens.push(i);
-  }
-  const todos = Object.values(g).map(p => {
-    const corte = p.itens.filter(esperaCorte).length;
-    const ab = p.itens.filter(i => aberta(i) || esperaCorte(i)), kt = soma(p.itens, kgProg), kf = soma(p.itens.filter(i => !aberta(i)), kgProg);
-    const datas = ab.map(i => i.data).filter(Boolean).sort();
-    const ag = p.itens.filter(agendada).map(dataAgendada).sort().at(-1) || '';
-    return { ...p, ag, corte, ab: ab.length, kt, feito: kt ? kf / kt * 100 : (ab.length ? 0 : 100), cliente: p.itens[0].cliente || 'sem cliente', maqs: [...new Set(p.itens.map(i => i.maquina))].sort(), fim: datas.at(-1) || '', atrasado: p.itens.some(atrasada), semData: ab.length && datas.length < ab.length };
-  });
-  const F = { abertos: p => p.ab, atrasados: p => p.atrasado, prontos: p => !p.ab, todos: () => true };
-  let lista = todos.filter(p => q ? [p.num, ...p.itens.flatMap(i => [i.cliente, produtoDe(i)])].join(' ').toLowerCase().includes(q) : F[Fila.ped](p))
-    .sort((a, b) => Fila.ped === 'prontos' ? b.num.localeCompare(a.num) : (a.fim || '9').localeCompare(b.fim || '9'));
-  const chip = (k, rot) => `<button class="chip ${k === Fila.ped && !q ? 'on' : ''} ${k === 'atrasados' ? 'ruim' : ''}" data-ped="${k}"><b>${todos.filter(F[k]).length}</b>${rot}</button>`;
-  el.innerHTML = topo('Pedidos', 'Onde está o pedido de cada cliente') + `
-    <div class="chips">${chip('abertos', 'em aberto')}${chip('atrasados', 'passaram do dia')}${chip('prontos', 'prontos')}${chip('todos', 'todos')}</div>
-    <div class="barra acao"><input type="search" id="pBusca" placeholder="Buscar cliente, nº do pedido ou medida" value="${esc(Fila.pedBusca)}" aria-label="Buscar">
-      <button class="s" onclick="location.hash='comercial'">Análises</button>
-      ${podeProgramar() ? '<button class="b" data-novo>+ Pedido</button>' : ''}</div>
-    <div class="ordens pedidos">${lista.length ? lista.map(p => `<details class="pedido" data-num="${esc(p.num)}" ${p.num === Fila.aberto ? 'open' : ''}><summary>
-        <span class="cli"><b>${esc(p.cliente)}</b><small>${esc(p.num)} · ${p.maqs.map(m => m + ' mm').join(' e ')} · ${p.itens.length} ${p.itens.length === 1 ? 'item' : 'itens'}</small></span>
-        <span class="kgs">${t1(p.kt)}</span>
-        <span class="prog"><span><i style="width:${p.feito}%"></i></span><small>${fmt(p.feito)}% pronto</small></span>
-        <span class="est ${!p.ab ? 'feita' : p.atrasado ? 'ruim' : ''}">${!p.ab ? 'Pronto' : p.corte === p.ab ? 'No corte' : p.atrasado ? 'Passou do dia' : p.ag ? 'Cliente agendou para ' + dBR(p.ag).slice(0, 5) : p.fim ? 'Termina ' + dCurto(p.fim) + (p.semData ? ' + itens sem data' : '') : 'Sem data'}</span>
-      </summary>${p.itens.sort((a, b) => (a.data || '9').localeCompare(b.data || '9')).map(linhaOrdem).join('')}</details>`).join('') : '<div class="vazio">Nenhum pedido aqui.</div>'}</div>`;
-  const on = (s, f) => el.querySelectorAll(s).forEach(f);
-  on('[data-ped]', x => x.onclick = () => { Fila.ped = x.dataset.ped; Fila.pedBusca = ''; render(); });
-  on('[data-novo]', x => x.onclick = novoPedido);
-  on('[data-abrir]', x => x.onclick = () => abrirFicha(x.dataset.abrir));
-  on('[data-baixa]', x => x.onclick = () => darBaixa(x.dataset.baixa));
-  on('[data-cortado]', x => x.onclick = () => cortado(x.dataset.cortado));
-  on('details.pedido', x => x.ontoggle = () => { if (x.open) Fila.aberto = x.dataset.num; else if (Fila.aberto === x.dataset.num) Fila.aberto = ''; });
-  on('.lin', x => x.removeAttribute('draggable'));
-  on('.lin .sel', x => x.replaceWith(document.createElement('span')));
-  const b = el.querySelector('#pBusca');
-  b.oninput = () => { Fila.pedBusca = b.value; render(); const n = $('#pBusca'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
-};
-
 // ---------- Minha máquina (operador, celular) ----------
 TELAS.maquina = el => {
   const m = Fila.maq, h = hoje(), cap = capacidade(m);
@@ -469,7 +434,7 @@ TELAS.maquina = el => {
       ${agora.obs && !agora.trello ? `<div class="quem">${esc(agora.obs)}</div>` : ''}
       <div class="grandes">${roda ? `<button class="b" data-ac="baixa">Pronta</button><button class="s" data-ac="apontar">Apontar kg</button>` : `<button class="b" data-ac="comecar">Começar</button><button class="s" data-ac="baixa">Já está pronta</button>`}<button class="s" data-ac="parou">Parou</button></div>
     </div>` : '<div class="vazio">Nada programado nesta máquina.</div>'}
-    ${depois.length ? `<h2>Depois</h2><div class="depois">${depois.map((i, n) => `<button data-abrir="${i.id}"><i>${n + 1}</i><span><b>${esc(produtoDe(i).replace(/^Lona /, ''))}</b><small>${esc(i.cliente || 'sem cliente')} · ${dCurto(i.data)}</small></span><em>${kg(kgProg(i))}</em></button>`).join('')}</div>` : ''}
+    ${depois.length ? `<div class="fila-op"><h2>Depois</h2><div class="depois">${depois.map((i, n) => `<button data-abrir="${i.id}"><i>${n + 1}</i><span><b>${esc(produtoDe(i).replace(/^Lona /, ''))}</b><small>${esc(i.cliente || 'sem cliente')} · ${dCurto(i.data)}</small></span><em>${kg(kgProg(i))}</em></button>`).join('')}</div></div>` : ''}
   </div>`;
   el.querySelectorAll('[data-maq]').forEach(x => x.onclick = () => escolherMaq(x.dataset.maq));
   el.querySelectorAll('[data-abrir]').forEach(x => x.onclick = () => abrirFicha(x.dataset.abrir));
