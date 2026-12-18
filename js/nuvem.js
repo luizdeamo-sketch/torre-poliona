@@ -108,6 +108,14 @@ async function enviar() {
     for (const id of lote) delete espelho[id];
   }
 }
+// situação da leitura diária do Trello (só gestor e PCP veem); confere a cada 5 minutos
+let TRELLO = null, _trT = 0;
+async function lerEstadoTrello() {
+  if (!['gestor', 'pcp'].includes(EU.perfil) || Date.now() - _trT < 3e5) return;
+  _trT = Date.now();
+  const { data } = await sb.rpc('poli_trello_estado');
+  TRELLO = data && data.ligado ? data : null;
+}
 const quando = t => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 // confere a cada rodada se o acesso continua valendo e se o gestor mudou as telas da pessoa
 async function verificarAcesso() {
@@ -120,6 +128,7 @@ async function verificarAcesso() {
     return false;
   }
   EU.nome = data.nome; EU.perfil = data.perfil; EU.telas = data.telas;
+  lerEstadoTrello().catch(() => { });
   return true;
 }
 async function atualizarDaNuvem() {

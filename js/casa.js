@@ -1,5 +1,5 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-34';
+const VERSAO = '20261217-35';
 // cada versão guarda as suas novidades; quem pulou versões vê todas as que perdeu
 const NOVIDADES = {
   '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'],
@@ -15,7 +15,7 @@ const NOVIDADES = {
   ,'20261217-19': ['Analytics com gráficos variados e o número em cima de cada barra: linha da fila ao longo do tempo, cascata de onde vem a fila de hoje, rosca da forma de pagamento, mapa de calor por dia da semana e dispersões (cada cliente e cada pedido é um ponto).']
   ,'20261217-20': ['Os números de produção e prazo agora dizem de onde vêm: enquanto as baixas vêm do Trello, são o que estava programado no cartão, e não o que foi medido.','A cascata do Analytics sempre fecha a conta e mostra o ajuste quando há ordens sem data de pedido.','O registro de uso deixou de guardar nomes de clientes e textos de avisos.']
   ,'20261217-21': ['Visual mais sóbrio: cantos mais retos, bordas finas e o laranja só no que pede atenção.','Analytics enxuto: os gráficos principais em cima e o resto em "Mais detalhes". Os títulos agora dizem a conclusão.','Relatórios foi para o menu da conta (a letra no canto), deixando o menu em uma linha.']
-  ,'20261217-34': ['A previsão da Fábrica agora divide o que a máquina roda pelos dias úteis (antes, só pelos dias em que alguma ordem foi dada como pronta). O ritmo "Roda" cai e as datas de "Fila até" andam para a frente: é a conta mais realista.'],'20261217-34': ['O que você mexe não se perde mais quando a Torre atualiza sozinha ou quando a internet falha: a alteração fica na tela e é enviada de novo. A "Fila até" do Resumo da semana agora usa a mesma conta da Fábrica.'],'20261217-34': ['A Fábrica mostra as duas máquinas lado a lado numa tabela só (fila até, pedido novo entra, quanto roda e aguenta por dia, em aberto, agendado). Toque no título da coluna para escolher a máquina; arrastar uma ordem até ele passa a ordem para aquela máquina.'],'20261217-34': ['Visual novo, mais profissional: menu fino em cima, tabelas compactas, botões menores, números em fonte de painel e uma faixa de alerta com as ordens que passaram do dia. A tela do operador continua com botões grandes.'],'20261217-34': ['Pedidos mais limpo: cabeçalho com as colunas, a semana atual destacada na linha do tempo, linhas mais baixas, números em fonte de painel e a legenda no topo.'],'20261217-34': ['Caixa e Lucro mais limpo: valores alinhados à direita em fonte de painel, negativos em vermelho, avisos no mesmo tom da faixa de alerta, gráfico em preto e telas vazias mais discretas.'],'20261217-34': ['Os gráficos de linha e de barras do Caixa, do Comercial e da Minha máquina deixaram de esticar: o desenho acompanha a largura da tela e as letras ficam legíveis no celular.'],'20261217-34': ['Relatórios: os cinco botões grandes viraram abas finas, como no resto do sistema.'],'20261217-34': ['Mais segurança: a biblioteca de conexão com o banco agora é conferida por assinatura antes de carregar. Nada muda na tela.'],'20261217-34': ['Gestão de acessos: em Pessoas o gestor vê o estágio e o uso de cada um, escolhe as telas que cada pessoa enxerga, reseta a senha e suspende o acesso por um período. Em Minha conta, cada pessoa vê os próprios números, muda o nome que aparece e troca a senha.'],'20261217-34': ['Apresentação refeita para quem vinha do Trello: tabela do que mudou de lugar, respostas para "e os meus cartões?" e "e se a internet cair?", e o dia a dia em tabela. O login ganhou dois botões (Já tenho senha / Primeiro acesso) e não apaga mais o que você digitou quando erra. O operador abre direto em Minha máquina.'],'20261217-34': ['Quem mexeu: em Pedidos, ao abrir um pedido aparece a última alteração (quem, dia e hora) e o histórico do que mudou. O botão Ordens apagadas mostra quem apagou o quê. O histórico começou em 18/12/2026.'],'20261217-34': ['Convite por link: o gestor manda um link que já leva o e-mail e o código, e a pessoa só cria a senha. A Apresentação mostra os números de hoje da fábrica (vendida até, primeiro dia livre) e no celular os botões e abas ficaram maiores.']
+  ,'20261217-35': ['A previsão da Fábrica agora divide o que a máquina roda pelos dias úteis (antes, só pelos dias em que alguma ordem foi dada como pronta). O ritmo "Roda" cai e as datas de "Fila até" andam para a frente: é a conta mais realista.'],'20261217-35': ['O que você mexe não se perde mais quando a Torre atualiza sozinha ou quando a internet falha: a alteração fica na tela e é enviada de novo. A "Fila até" do Resumo da semana agora usa a mesma conta da Fábrica.'],'20261217-35': ['A Fábrica mostra as duas máquinas lado a lado numa tabela só (fila até, pedido novo entra, quanto roda e aguenta por dia, em aberto, agendado). Toque no título da coluna para escolher a máquina; arrastar uma ordem até ele passa a ordem para aquela máquina.'],'20261217-35': ['Visual novo, mais profissional: menu fino em cima, tabelas compactas, botões menores, números em fonte de painel e uma faixa de alerta com as ordens que passaram do dia. A tela do operador continua com botões grandes.'],'20261217-35': ['Pedidos mais limpo: cabeçalho com as colunas, a semana atual destacada na linha do tempo, linhas mais baixas, números em fonte de painel e a legenda no topo.'],'20261217-35': ['Caixa e Lucro mais limpo: valores alinhados à direita em fonte de painel, negativos em vermelho, avisos no mesmo tom da faixa de alerta, gráfico em preto e telas vazias mais discretas.'],'20261217-35': ['Os gráficos de linha e de barras do Caixa, do Comercial e da Minha máquina deixaram de esticar: o desenho acompanha a largura da tela e as letras ficam legíveis no celular.'],'20261217-35': ['Relatórios: os cinco botões grandes viraram abas finas, como no resto do sistema.'],'20261217-35': ['Mais segurança: a biblioteca de conexão com o banco agora é conferida por assinatura antes de carregar. Nada muda na tela.'],'20261217-35': ['Gestão de acessos: em Pessoas o gestor vê o estágio e o uso de cada um, escolhe as telas que cada pessoa enxerga, reseta a senha e suspende o acesso por um período. Em Minha conta, cada pessoa vê os próprios números, muda o nome que aparece e troca a senha.'],'20261217-35': ['Apresentação refeita para quem vinha do Trello: tabela do que mudou de lugar, respostas para "e os meus cartões?" e "e se a internet cair?", e o dia a dia em tabela. O login ganhou dois botões (Já tenho senha / Primeiro acesso) e não apaga mais o que você digitou quando erra. O operador abre direto em Minha máquina.'],'20261217-35': ['Quem mexeu: em Pedidos, ao abrir um pedido aparece a última alteração (quem, dia e hora) e o histórico do que mudou. O botão Ordens apagadas mostra quem apagou o quê. O histórico começou em 18/12/2026.'],'20261217-35': ['Convite por link: o gestor manda um link que já leva o e-mail e o código, e a pessoa só cria a senha. A Apresentação mostra os números de hoje da fábrica (vendida até, primeiro dia livre) e no celular os botões e abas ficaram maiores.'],'20261217-35': ['Planilha: em Dados e Trello dá para baixar as ordens e o histórico de quem mexeu, para abrir no Excel. Se a leitura diária do Trello falhar, o gestor e o PCP veem um aviso no topo; a Torre continua com os dados que tem.']
 };
 
 TELAS.apresentacao = el => {
@@ -113,6 +113,34 @@ async function aoEscolherTrello(input) {
     render();
   } catch (e) { toast('Não consegui ler o arquivo: ' + e.message); }
 }
+// ---------- Exportar em planilha (CSV com ; e acentos certos para o Excel em português) ----------
+function baixarCSV(nome, cab, linhas) {
+  const cel = v => { let t = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+  const txt = '\ufeff' + [cab, ...linhas].map(l => l.map(cel).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${nome}-${hoje()}.csv`; a.click();
+}
+const NOME_ST = { produzido: 'Pronta', entrar: 'Na fila', processo: 'Rodando' };
+function exportarOrdens() {
+  baixarCSV('torre-poliona-ordens', ['Pedido', 'Cliente', 'Produto', 'Máquina (mm)', 'Largura', 'Comprimento', 'Kg da bobina', 'Bobinas', 'Kg programados', 'Situação', 'Dia do pedido', 'Dia programado', 'Dia pronto', 'Etiqueta', 'Kg bons', 'Refugo (kg)', 'Feito por'],
+    DB.itens.map(i => [i.pedido, i.cliente, i.produto, i.maquina, i.largura, i.comprimento, i.kgBobina, i.bobinas, kgProg(i), NOME_ST[i.status] || i.status, i.dataPedido, i.data, i.dataFim, i.etiqueta, i.kgBoa, i.refugo, i.feitoPor]));
+}
+async function exportarHistorico(b) {
+  b.disabled = true;
+  const todos = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await sb.from('poli_historico').select('em,nome,item,acao,mudou').order('em').range(de, de + 999);
+    if (error) { b.disabled = false; return toast('Não consegui ler o histórico: ' + error.message); }
+    todos.push(...data);
+    if (data.length < 1000) break;
+  }
+  b.disabled = false;
+  const resumo = r => Object.entries(r.mudou || {}).map(([k, v]) => r.acao === 'alterou' ? `${CAMPO[k] || k}: ${VALOR(v[0])} → ${VALOR(v[1])}` : `${CAMPO[k] || k}: ${VALOR(v)}`).join(' | ');
+  baixarCSV('torre-poliona-historico', ['Quando', 'Quem', 'O que fez', 'Pedido', 'Cliente', 'O que mudou'],
+    todos.map(r => { const o = DB.itens.find(x => x.id === r.item); const m = r.mudou || {}; return [new Date(r.em).toLocaleString('pt-BR'), r.nome, r.acao === 'criou' ? 'Criou a ordem' : r.acao === 'apagou' ? 'Apagou a ordem' : 'Alterou', o?.pedido || m.pedido || '', o?.cliente || m.cliente || '', resumo(r)]; }));
+  toast(todos.length ? `Histórico exportado: ${todos.length} registros.` : 'O histórico ainda está vazio.');
+}
 function baixarBackup() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(DB, null, 1)], { type: 'application/json' }));
@@ -179,6 +207,8 @@ TELAS.dados = el => {
     <div class="caixa"><h1>Cópia de segurança</h1>
       <p>Os dados ficam no banco da torre e são os mesmos para todo o time. Baixe um backup quando quiser guardar uma cópia.</p>
       <div class="barra"><button class="b" onclick="baixarBackup()">Baixar backup</button></div>
+      <p>Para abrir no Excel ou em outra planilha: as ordens com tudo que a Torre sabe delas, e o histórico de quem mexeu em cada uma. Os seus dados são seus.</p>
+      <div class="barra"><button class="s" onclick="exportarOrdens()">Baixar ordens (planilha)</button><button class="s" onclick="exportarHistorico(this)">Baixar histórico (planilha)</button></div>
       <label class="c">Restaurar de um backup<input type="file" accept=".json" onchange="restaurarBackup(this)"></label>
     </div></div>${ultimaImportacao}`;
 };

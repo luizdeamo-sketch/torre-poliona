@@ -708,3 +708,7 @@ svg.g text{fill:var(--suave)}
   .quebra th,.quebra td,.como summary,.como ol,.tranq li{font-size:15px}
   .login .modos button{color:#3a3a37}
 }
+
+/* ============ v35 ============ */
+#alerta .trf{margin-left:18px}
+#alerta .trf a{margin-left:6px}

@@ -468,8 +468,10 @@ TELAS.maquina = el => {
 function alertaTopo(id) {
   const a = $('#alerta'); if (!a) return;
   const l = id === 'apresentacao' ? [] : DB.itens.filter(atrasada);
-  a.hidden = !l.length;
-  if (!l.length) return;
-  a.innerHTML = `<b>${l.length} ${l.length === 1 ? 'ordem passou' : 'ordens passaram'} do dia programado</b><span class="n">${t1(soma(l, kgProg))}</span><a href="#fabrica" id="verAtraso">Ver as ordens</a>`;
-  $('#verAtraso').onclick = () => { Fila.filtro = 'atrasadas'; Fila.dia = ''; Fila.busca = ''; if (location.hash === '#fabrica') render(); };
+  const falha = typeof TRELLO !== 'undefined' && TRELLO && /^Falhou/.test(TRELLO.resultado || '') ? TRELLO : null;
+  a.hidden = !l.length && !falha;
+  if (a.hidden) return;
+  a.innerHTML = (l.length ? `<b>${l.length} ${l.length === 1 ? 'ordem passou' : 'ordens passaram'} do dia programado</b><span class="n">${t1(soma(l, kgProg))}</span><a href="#fabrica" id="verAtraso">Ver as ordens</a>` : '') +
+    (falha ? `<span class="trf"><b>A leitura do Trello falhou</b> em ${new Date(falha.ultima).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}. A Torre continua com os dados que tem. <a href="#dados">Ver em Dados e Trello</a></span>` : '');
+  if (l.length) $('#verAtraso').onclick = () => { Fila.filtro = 'atrasadas'; Fila.dia = ''; Fila.busca = ''; if (location.hash === '#fabrica') render(); };
 }
