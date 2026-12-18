@@ -719,6 +719,6 @@ svg.g text{fill:var(--suave)}
   #alerta a{display:inline-flex;align-items:center;min-height:44px}
   #alerta .trf{flex-basis:100%;margin-left:0}
   .hoje1,.login .nota,.login label.c{font-size:15px}
-  .quebra:not(.curta) th:nth-child(1),.quebra:not(.curta) td:nth-child(1){width:22%}
-  .quebra:not(.curta) th:nth-child(2),.quebra:not(.curta) td:nth-child(2){width:22%}
+  .quebra:not(.curta) th:nth-child(1),.quebra:not(.curta) td:nth-child(1){width:26%}
+  .quebra:not(.curta) th:nth-child(2),.quebra:not(.curta) td:nth-child(2){width:24%}
 }
