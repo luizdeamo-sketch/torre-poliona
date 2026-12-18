@@ -20,8 +20,10 @@ function capacidade(m) {
   const feitas = DB.itens.filter(i => i.maquina === m && i.status === 'produzido' && i.dataFim >= corte && i.dataFim <= hoje());
   const n = new Set(feitas.map(i => i.dataFim)).size;
   if (n < 5) return null;
-  // atenção: divide só pelos dias em que alguma ordem foi dada como pronta (dia sem baixa não entra). Por dia útil daria bem menos (75 mm ~0,8 t, 120 mm ~2,1 t): decisão pendente do Luiz
-  return { kg: Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)) / n), origem: `média dos ${n} dias em que alguma ordem foi dada como pronta (data de vencimento do cartão no Trello); dia sem ordem pronta não entra na conta` };
+  // dia útil (seg a sex, fora paradas) entre o primeiro dia com baixa e hoje: dia sem ordem pronta também é dia de máquina
+  const ini = feitas.map(i => i.dataFim).sort()[0];
+  let uteis = 0; for (let d = ini; d <= hoje(); d = somaDias(d, 1)) if (diaUtil(m, d)) uteis++;
+  return { kg: Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)) / Math.max(n, uteis)), origem: `média por dia útil: o que foi marcado como pronto em ${uteis} dias úteis (${dBR(ini)} a hoje), pela data de vencimento do cartão no Trello` };
 }
 const diaParado = (m, d) => DB.paradas.find(p => p.diaTodo && p.maquina === m && p.data === d);
 // dois turnos, de segunda a sexta
