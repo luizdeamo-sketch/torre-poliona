@@ -19,7 +19,9 @@ function capacidade(m) {
   const corte = somaDias(hoje(), -90);
   const feitas = DB.itens.filter(i => i.maquina === m && i.status === 'produzido' && i.dataFim >= corte && i.dataFim <= hoje());
   const n = new Set(feitas.map(i => i.dataFim)).size;
-  return n >= 5 ? { kg: Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)) / n), origem: `média do que foi marcado como pronto em ${n} dias de produção` } : null;
+  if (n < 5) return null;
+  // atenção: divide só pelos dias em que alguma ordem foi dada como pronta (dia sem baixa não entra). Por dia útil daria bem menos (75 mm ~0,8 t, 120 mm ~2,1 t): decisão pendente do Luiz
+  return { kg: Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)) / n), origem: `média dos ${n} dias em que alguma ordem foi dada como pronta (data de vencimento do cartão no Trello); dia sem ordem pronta não entra na conta` };
 }
 const diaParado = (m, d) => DB.paradas.find(p => p.diaTodo && p.maquina === m && p.data === d);
 // dois turnos, de segunda a sexta
@@ -258,7 +260,7 @@ function dupla(m, p) {
   if (!p.cap || !teo) return '';
   const real = p.cap.kg, folga = teo > real * 1.15;
   const sem = folga && p.total ? previsao(m, 0, {}, null, teo).fim : null;
-  return `<span class="dupla"><span title="${esc(p.cap.origem)}">Roda <b>${t1(real)}</b>/dia</span><span title="${FABRICA[m].kgh} kg por hora, ${HORAS_DIA} horas de trabalho por dia, sem contar trocas">Aguenta <b>${t1(teo)}</b>/dia</span></span>${folga ? `<span class="sub">${sem && p.fim && sem < p.fim ? `Com resina de sobra a fila acabaria em <b>${dCurto(sem)}</b> (hoje: ${dCurto(p.fim)}).` : `A máquina tem folga de ${t1(teo - real)}/dia: o que limita é o material ou o pedido, não a máquina.`}</span>` : ''}`;
+  return `<span class="dupla"><span title="${esc(p.cap.origem)}">Roda <b>${t1(real)}</b>/dia</span><span title="${FABRICA[m].kgh} kg por hora, ${HORAS_DIA} horas de trabalho por dia, sem contar trocas">Aguenta <b>${t1(teo)}</b>/dia</span></span>${folga ? `<span class="sub">${sem && p.fim && sem < p.fim ? `Com resina de sobra a fila acabaria em <b>${dCurto(sem)}</b> (hoje: ${dCurto(p.fim)}).` : `A máquina tem folga de ${t1(teo - real)}/dia: pode ser material ou pedido; a confirmar com o Guilherme.`}</span>` : ''}`;
 }
 function placaMaquina(m) {
   const p = previsao(m), ab = DB.itens.filter(i => i.maquina === m && aberta(i)), r = ab.find(i => i.status === 'processo');

@@ -131,9 +131,10 @@ TELAS.analytics = el => {
   const filaSem = semanas.map(s => { const fim = somaDias(s, 6) > h ? h : somaDias(s, 6); return soma(todos.filter(i => abertaEm(i, fim)), kp); });
 
   // cascata: fila no início + o que entrou − o que saiu = fila hoje
-  const filaIni = soma(todos.filter(i => abertaEm(i, somaDias(de, -1))), kp), filaHoje = soma(todos.filter(i => abertaEm(i, h)), kp);
-  const saiuMaq = m => soma(feitas.filter(i => i.maquina === m && i.dataPedido), kp);
-  const cascata = [['Fila no início', filaIni, 'total'], ['Pedidos que entraram', soma(ped, kp), 'mais'], ['Saiu 120 mm', saiuMaq('120'), 'menos'], ['Saiu 75 mm', saiuMaq('75'), 'menos'], ['Fila hoje', filaHoje, 'total']];
+  const filaIni = soma(todos.filter(i => abertaEm(i, somaDias(de, -1))), kp), filaHoje = kgAberto;
+  const saiuMaq = m => soma(feitas.filter(i => i.maquina === m), kgReal);
+  const ajuste = filaHoje - (filaIni + soma(ped, kp) - saiuMaq('120') - saiuMaq('75'));   // ordens sem data de pedido, pedidos antigos e diferença entre kg programado e kg bom
+  const cascata = [['Fila no início', filaIni, 'total'], ['Pedidos que entraram', soma(ped, kp), 'mais'], ['Saiu 120 mm', saiuMaq('120'), 'menos'], ['Saiu 75 mm', saiuMaq('75'), 'menos'], ...(Math.abs(ajuste) >= 100 ? [['Outros ajustes', Math.abs(ajuste), ajuste > 0 ? 'mais' : 'menos']] : []), ['Fila hoje', filaHoje, 'total']];
 
   // produção por dia da semana (semanas nas linhas)
   const calor = semanas.map(s => [0, 1, 2, 3, 4, 5, 6].map(c => soma(feitas.filter(i => i.dataFim === somaDias(s, c)), kgReal)));
@@ -167,7 +168,7 @@ TELAS.analytics = el => {
     .map(([r, a, b]) => { const n = comData.filter(i => dif(i) >= a && dif(i) <= b).length; return [r, n, comData.length ? fmt(n / comData.length * 100) + '%' : '']; });
   const atrasoPorSem = semanas.map(s => naSemana(tarde, 'dataFim', s).length);
   const maqPrazo = MAQS.map(m => { const l = comData.filter(i => i.maquina === m), ok = l.filter(i => dif(i) <= 0).length; return [m + ' mm', l.length ? ok / l.length * 100 : 0, `${ok} de ${l.length}`]; });
-  const emAtraso = todos.filter(atrasada), kgAtraso = soma(emAtraso, kp);
+  const emAtraso = todos.filter(atrasada), kgAtraso = soma(emAtraso, kp), emAtrasoN = emAtraso.length;
   const atrCli = {}; for (const i of emAtraso) { const c = i.cliente || 'sem cliente'; (atrCli[c] ||= { kg: 0, n: 0, dias: 0 }); atrCli[c].kg += kp(i); atrCli[c].n++; atrCli[c].dias = Math.max(atrCli[c].dias, dias(i.data, h)); }
   const rankAtraso = Object.entries(atrCli).sort((a, b) => b[1].dias - a[1].dias || b[1].kg - a[1].kg).slice(0, 8);
   const idadeAberta = [['1 a 2 dias', 1, 2], ['3 a 7 dias', 3, 7], ['8 a 14 dias', 8, 14], ['Mais de 14 dias', 15, 1e9]].map(([r, a, b]) => { const l = emAtraso.filter(i => dias(i.data, h) >= a && dias(i.data, h) <= b); return [r, l.length, t1(soma(l, kp))]; });
@@ -185,9 +186,10 @@ TELAS.analytics = el => {
   el.innerHTML = `${topo('Analytics', 'A operação em números')}
     <div class="barra"><span class="nota">Período:</span>${[[30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].map(([n, t]) => `<button class="${Es.dias === n ? 'b' : 's'}" data-es="${n}">${t}</button>`).join('')}<span class="nota">${dBR(de)} a ${dBR(h)}</span></div>
     <div class="kpis cinco">
-      ${kpi('Produzido', t1(kgFeito), 'nada')}${kpi('Pedidos recebidos', fmt(nPed(ped)), 'nenhum')}${kpi('Clientes com pedido', fmt(nClientes), 'nenhum')}
-      ${kpi('Prazo típico', med == null ? null : fmt(med) + ' dias', 'sem dados')}${kpi('Prontas no dia ou antes', pctPrazo == null ? null : fmt(pctPrazo) + '%', 'a medir')}${kpi('Fila aberta hoje', t1(kgAberto), 'vazia')}
+      ${kpi('Produzido*', t1(kgFeito), 'nada')}${kpi('Pedidos recebidos', fmt(nPed(ped)), 'nenhum')}${kpi('Clientes com pedido', fmt(nClientes), 'nenhum')}
+      ${kpi('Prazo programado*', med == null ? null : fmt(med) + ' dias', 'sem dados')}${kpi('Ordens vencidas hoje', fmt(emAtrasoN), 'nenhuma')}${kpi('Fila aberta hoje', t1(kgAberto), 'vazia')}
     </div>
+    <p class="nota">* Enquanto a baixa vem do Trello, "produzido" e "prazo" são o que estava programado no cartão (data de criação e de vencimento), não o que foi medido na fábrica. Fila aberta: ${t1(soma(todos.filter(i => aberta(i) && i.data && !agendada(i)), kp))} com data, ${t1(soma(todos.filter(i => aberta(i) && agendada(i)), kp))} agendadas pelo cliente e ${t1(soma(todos.filter(i => aberta(i) && !i.data), kp))} sem data.</p>
     <p class="nota">${comparavel ? [variacao(kgFeito, soma(feitasAnt, kgReal)) && 'Produção: ' + variacao(kgFeito, soma(feitasAnt, kgReal)), variacao(nPed(ped), nPed(pedAnt)) && 'Pedidos: ' + variacao(nPed(ped), nPed(pedAnt))].filter(Boolean).join(' · ') : `Os dados do Trello começam em ${dBR(primeiro)}; por isso ainda não dá para comparar com o período anterior.`}</p>
 
     <div class="gcols">
@@ -198,15 +200,12 @@ TELAS.analytics = el => {
       ${sem(`A fila foi de ${t1(filaSem[0])} para ${t1(filaSem.at(-1))}. Linha subindo é pedido entrando mais rápido do que a fábrica entrega.`, gLinha(rotulos, filaSem))}
     </section>
     <section class="graf"><h2>De onde vem a fila de hoje <small>toneladas</small></h2>
-      ${sem(`${t1(filaIni)} já estavam na fila, entraram ${t1(soma(ped, kp))} e saíram ${t1(saiuMaq('120') + saiuMaq('75'))}: sobram ${t1(filaHoje)}.`, gCascata(cascata))}
+      ${sem(`${t1(filaIni)} já estavam na fila, entraram ${t1(soma(ped, kp))} e saíram ${t1(saiuMaq('120') + saiuMaq('75'))}${Math.abs(ajuste) >= 100 ? `, com ajuste de ${ajuste > 0 ? '+' : '−'}${t1(Math.abs(ajuste))} (ordens sem data de pedido ou antigas)` : ''}: sobram ${t1(filaHoje)}.`, gCascata(cascata))}
     </section>
     <section class="graf cheia"><h2>Produção por semana e por máquina <small>toneladas</small></h2>
       ${sem(`75 mm: ${t1(soma(porMaq('75'), x => x))} · 120 mm: ${t1(soma(porMaq('120'), x => x))} no período. A última coluna é a semana em andamento.`, gColunas(rotulos, [{ nome: '120 mm', cor: COR_B, v: porMaq('120') }, { nome: '75 mm', cor: COR_A, v: porMaq('75') }], true))}
     </section>
-    <section class="graf"><h2>Em que dia da semana a fábrica entrega <small>toneladas por dia</small></h2>
-      ${sem('Cada linha é uma semana. Quanto mais escura a célula, mais saiu naquele dia. Mostra se a produção é constante ou se sai tudo de uma vez.', gCalor(rotulos, calor))}
-    </section>
-    <section class="graf"><h2>Como os pedidos são pagos <small>parte do volume, por etiqueta financeira</small></h2>
+    <section class="graf"><h2>Etiqueta financeira no Trello <small>parte do volume</small></h2>
       ${sem(`Só ${fmt(soma(ped.filter(i => i.etiqueta), kp) / Math.max(1, kgPed) * 100)}% do volume tem etiqueta no Trello. Quanto mais etiquetado, mais confiável a leitura de caixa.`, gRosca(fatiasPag, t1, t1(kgPed)))}
     </section>
     <section class="graf"><h2>Quem mais pede <small>kg no período</small></h2>
@@ -217,8 +216,8 @@ TELAS.analytics = el => {
       ${ranking.length ? sem(`${recorrentes} clientes fizeram 2 pedidos ou mais; ${nClientes - recorrentes} fizeram um só. Pontos no alto são os que mais compram; pontos à direita, os que mais voltam.`,
         gDispersao(ranking.map(([c, x]) => [x.ped.size, x.kg, c]), { fx: 'Pedidos no período', fy: 'Toneladas', nx: v => fmt(v), ny: v => nt(v) })) : vazio}
     </section>
-    <section class="graf"><h2>Quanto tempo leva <small>do pedido até ficar pronto, por ordem</small></h2>
-      ${prazos.length ? sem(`Em metade das ordens, a lona ficou pronta em até ${fmt(med)} dias corridos (${prazos.length} ordens prontas no período).`, gBarras(faixas, v => fmt(v) + ' ordens', COR_B)) : vazio}
+    <section class="graf"><h2>Prazo programado <small>da criação do cartão até a data de vencimento, por ordem</small></h2>
+      ${prazos.length ? sem(`Em metade das ordens, o vencimento do cartão estava a até ${fmt(med)} dias corridos da criação (${prazos.length} ordens prontas no período).`, gBarras(faixas, v => fmt(v) + ' ordens', COR_B)) : vazio}
     </section>
     <section class="graf"><h2>Pedido grande demora mais? <small>cada ponto é um pedido pronto</small></h2>
       ${prontos.length > 2 ? sem(`Pedidos até 1 t levaram ${pequenos.length ? fmt(mediana(pequenos)) : '—'} dias (típico); acima de 1 t, ${grandes.length ? fmt(mediana(grandes)) : '—'} dias.`,

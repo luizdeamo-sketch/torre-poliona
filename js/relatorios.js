@@ -46,10 +46,10 @@ function relProducao() {
   relLinha(`Produção dos últimos ${Rel.periodo} dias (de ${dBR(de)} a ${dBR(h)})`);
   const linhas = MAQS.map(m => {
     const l = feitas.filter(i => i.maquina === m), dias = new Set(l.map(i => i.dataFim)).size;
-    const boa = soma(l, i => i.kgBoa ?? kgProg(i)), ref = soma(l, i => i.refugo);
+    const boa = soma(l, i => i.kgBoa ?? kgProg(i)), ref = soma(l, i => i.refugo), medido = l.some(i => i.refugo != null);
     const par = DB.paradas.filter(p => p.maquina === m && p.diaTodo && p.data >= de && p.data <= h).length;
-    relLinha(`${m} mm: ${l.length} ordens, ${kg(boa)} bons, refugo ${kg(ref)}, ${dias} dias rodando, ${par} dias parados`);
-    return [`${m} mm`, l.length, kg(boa), kg(ref), pct(boa + ref ? ref / (boa + ref) * 100 : null), dias, dias ? kg(Math.round(boa / dias)) : '—', par];
+    relLinha(`${m} mm: ${l.length} ordens, ${kg(boa)} bons, refugo ${medido ? kg(ref) : 'não medido'}, ${dias} dias rodando, ${par} dias parados`);
+    return [`${m} mm`, l.length, kg(boa), medido ? kg(ref) : 'não medido', medido ? pct(boa + ref ? ref / (boa + ref) * 100 : null) : '—', dias, dias ? kg(Math.round(boa / dias)) : '—', par];
   });
   const porDia = {};
   for (const i of feitas) porDia[i.dataFim] = (porDia[i.dataFim] || 0) + (i.kgBoa ?? kgProg(i) ?? 0);

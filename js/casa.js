@@ -1,5 +1,5 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-19';
+const VERSAO = '20261217-20';
 // cada versão guarda as suas novidades; quem pulou versões vê todas as que perdeu
 const NOVIDADES = {
   '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'],
@@ -8,11 +8,12 @@ const NOVIDADES = {
   '20261217-12': ['Minha máquina: botão +1 bobina. Um toque a cada bobina que sai, a tela conta quantas já foram, com Desfazer para o toque errado.'],
   '20261217-13': ['Sugestões e o balão 💬 ficaram mais completos: dá para falar em vez de escrever, colar um print e escolher o tipo. A resposta aparece na tela de onde você mandou, com Ficou bom / Ainda não ficou.', 'O balão se oferece sozinho quando algo trava, mas no máximo uma vez a cada 15 minutos.']
   ,'20261217-14': ['Ajustes por dentro para a gente entender onde o sistema confunde: ele anota por onde você passa e os avisos que aparecem, nunca o que você digita.']
-  ,'20261217-19': ['Novo botão Relatórios: fila das máquinas, clientes para avisar (com a mensagem pronta), produção do período e resumo da semana. Dá para imprimir ou copiar.', 'Novo botão Analytics (só do gestor): quem usou a Torre, onde as pessoas travam e quais telas são mais usadas.']
-  ,'20261217-19': ['Novo relatório de Matéria-prima: saldo, até quando dá, quanto falta comprar de cada material e o que a fila consome por semana.']
-  ,'20261217-19': ['O Analytics agora mostra a operação em gráficos: o que entrou e o que saiu por semana, produção por máquina, quem mais pede, quanto tempo leva do pedido até ficar pronto, largura da lona e forma de pagamento. Dá para ver 30 dias, 90 dias ou tudo.', 'O painel de uso da Torre foi para o menu da conta, em Uso da Torre (só do gestor).']
-  ,'20261217-19': ['Analytics: nova seção Atraso de entrega, com as ordens vencidas que ainda estão abertas, há quanto tempo e de quais clientes. O atraso das ordens que já saíram passa a ser medido a partir das baixas dadas na Torre.']
+  ,'20261217-15': ['Novo botão Relatórios: fila das máquinas, clientes para avisar (com a mensagem pronta), produção do período e resumo da semana. Dá para imprimir ou copiar.', 'Novo botão Analytics (só do gestor).']
+  ,'20261217-16': ['Novo relatório de Matéria-prima: saldo, até quando dá, quanto falta comprar de cada material e o que a fila consome por semana.']
+  ,'20261217-17': ['O Analytics agora mostra a operação em gráficos: o que entrou e o que saiu por semana, produção por máquina, quem mais pede, quanto tempo leva do pedido até ficar pronto, largura da lona e forma de pagamento. Dá para ver 30 dias, 90 dias ou tudo.', 'O painel de uso da Torre foi para o menu da conta, em Uso da Torre (só do gestor).']
+  ,'20261217-18': ['Analytics: nova seção Atraso de entrega, com as ordens vencidas que ainda estão abertas, há quanto tempo e de quais clientes. O atraso das ordens que já saíram passa a ser medido a partir das baixas dadas na Torre.']
   ,'20261217-19': ['Analytics com gráficos variados e o número em cima de cada barra: linha da fila ao longo do tempo, cascata de onde vem a fila de hoje, rosca da forma de pagamento, mapa de calor por dia da semana e dispersões (cada cliente e cada pedido é um ponto).']
+  ,'20261217-20': ['Os números de produção e prazo agora dizem de onde vêm: enquanto as baixas vêm do Trello, são o que estava programado no cartão, e não o que foi medido.','A cascata do Analytics sempre fecha a conta e mostra o ajuste quando há ordens sem data de pedido.','O registro de uso deixou de guardar nomes de clientes e textos de avisos.']
 };
 
 TELAS.apresentacao = el => {
@@ -191,7 +192,7 @@ window.addEventListener('unhandledrejection', e => uso('erro', (e.reason && e.re
 document.addEventListener('click', e => {
   const x = e.target.closest('button, a, summary, tr, .lin, .tlp, .placa'); if (!x || x.id === 'balao') return;
   const linha = x.matches('tr, .lin, .tlp, .placa');
-  uso('clique', linha ? 'linha' : (x.getAttribute('aria-label') || x.textContent), { elemento: x.tagName.toLowerCase() });
+  uso('clique', linha || x.matches('summary, .abre') ? 'linha' : (x.getAttribute('data-uso') || x.getAttribute('aria-label') || x.textContent), { elemento: x.tagName.toLowerCase() });
 }, true);
 
 // ---------- Sugestões e balão (padrão dos sistemas do Luiz) ----------
@@ -319,16 +320,16 @@ let cliques = { alvo: null, n: 0, t: 0 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.id === 'balao') return;
   if (b.closest('.desfazer')) { balaoAuto('desfez', 'Você desfez o que tinha feito. Faltou alguma coisa, ou o botão confundiu?'); return; }
-  anotar('clique', b.textContent);
+  anotar('clique', b.matches('.abre') ? 'linha' : b.textContent);
   if ($('#dlg').open) return;
   const chave = b.textContent + location.hash, agora = Date.now();
   cliques = chave === cliques.alvo && agora - cliques.t < 1000 ? { ...cliques, n: cliques.n + 1, t: agora } : { alvo: chave, n: 1, t: agora };
-  if (cliques.n === 3) uso('raiva', b.textContent);
+  if (cliques.n === 3) uso('raiva', b.matches('.abre') ? 'linha' : b.textContent);
   if (cliques.n >= 3 && !/\+1 bobina|dia/.test(b.textContent)) balaoAuto('travou', 'Parece que alguma coisa travou. Conta pra gente o que você queria fazer?');
 });
 // o sistema recusou algo (aviso de erro ou de "preencha")
 const toastBase = toast;
-window.toast = msg => { toastBase(msg); uso('aviso', msg, { erro: /^(Não consegui|Informe|Escreva|Preencha|O seu perfil|Este navegador)/.test(String(msg)) }); if (/^(Não consegui|Informe|Escreva|Preencha|O seu perfil)/.test(String(msg))) { anotar('aviso', msg); balaoAuto('recusa', 'O sistema recusou ou não deixou fazer algo. Isso atrapalhou? Conta pra gente.'); } };
+window.toast = msg => { toastBase(msg); uso('aviso', /^(Não consegui|Informe|Escreva|Preencha|O seu perfil|Este navegador)/.test(String(msg)) ? msg : 'aviso', { erro: /^(Não consegui|Informe|Escreva|Preencha|O seu perfil|Este navegador)/.test(String(msg)) }); if (/^(Não consegui|Informe|Escreva|Preencha|O seu perfil)/.test(String(msg))) { anotar('aviso', msg); balaoAuto('recusa', 'O sistema recusou ou não deixou fazer algo. Isso atrapalhou? Conta pra gente.'); } };
 // foi de A para B e voltou para A em menos de 30 s
 let rotas = [];
 window.addEventListener('hashchange', () => {
