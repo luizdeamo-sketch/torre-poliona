@@ -116,6 +116,7 @@ function render() {
     `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k)).map(link).join('')}<a href="javascript:sair()">Sair</a></div></details>`;
   TELAS[id]($('#tela'));
   if (typeof retornoNaTela === 'function') retornoNaTela(id);
+  if (typeof usoTela === 'function') usoTela(id);
 }
 const topo = (olho, titulo) => `<div class="topo"><div class="olho">${olho}</div><h1>${titulo}</h1></div>`;
 function abas(lista, atual, aoTrocar) {

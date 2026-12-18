@@ -1,5 +1,5 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-13';
+const VERSAO = '20261217-14';
 // cada versão guarda as suas novidades; quem pulou versões vê todas as que perdeu
 const NOVIDADES = {
   '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'],
@@ -7,6 +7,7 @@ const NOVIDADES = {
   '20261217-11': ['A Fábrica mostra dois números por máquina: o que ela roda hoje, com a resina que tem, e o que aguenta no papel. Se a folga for grande, diz quando a fila acabaria com resina de sobra.'],
   '20261217-12': ['Minha máquina: botão +1 bobina. Um toque a cada bobina que sai, a tela conta quantas já foram, com Desfazer para o toque errado.'],
   '20261217-13': ['Sugestões e o balão 💬 ficaram mais completos: dá para falar em vez de escrever, colar um print e escolher o tipo. A resposta aparece na tela de onde você mandou, com Ficou bom / Ainda não ficou.', 'O balão se oferece sozinho quando algo trava, mas no máximo uma vez a cada 15 minutos.']
+  ,'20261217-14': ['Ajustes por dentro para a gente entender onde o sistema confunde: ele anota por onde você passa e os avisos que aparecem, nunca o que você digita.']
 };
 
 TELAS.apresentacao = el => {
@@ -158,6 +159,36 @@ TELAS.dados = el => {
     </div></div>${ultimaImportacao}`;
 };
 
+// ---------- Registro de uso: onde a pessoa clica e trava. Só telas, rótulos de botão e avisos; nunca o que ela digita ----------
+const SESSAO = Math.random().toString(36).slice(2, 10), filaUso = [];
+let usoRota = null, usoDesde = Date.now();
+const mascara = t => String(t || '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '…').replace(/\d[\d.,/-]{2,}\d/g, '…').replace(/\s+/g, ' ').trim().slice(0, 60);
+function uso(tipo, alvo = '', detalhe = {}) {
+  if (!EU) return;
+  filaUso.push({ em: new Date().toISOString(), user_id: EU.user_id, email: EU.email || '', sessao: SESSAO, tipo, rota: location.hash.slice(1), alvo: mascara(alvo), detalhe });
+  if (filaUso.length >= 40) enviarUso();
+}
+async function enviarUso() {
+  if (!filaUso.length) return;
+  const lote = filaUso.splice(0, 100);
+  try { await sb.from('poli_eventos').insert(lote); } catch (_) { /* o registro nunca atrapalha quem usa */ }
+}
+function usoTela(id) {
+  if (id === usoRota) return;
+  uso('tela', id, { anterior: usoRota, ms_na_anterior: usoRota ? Date.now() - usoDesde : null });
+  usoRota = id; usoDesde = Date.now();
+}
+setInterval(enviarUso, 15e3);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { uso('saida', usoRota || '', { ms_na_tela: Date.now() - usoDesde }); enviarUso(); } });
+window.addEventListener('pagehide', enviarUso);
+window.addEventListener('error', e => uso('erro', e.message || 'erro', { arquivo: String(e.filename || '').split('/').pop(), linha: e.lineno }));
+window.addEventListener('unhandledrejection', e => uso('erro', (e.reason && e.reason.message) || 'promessa recusada'));
+document.addEventListener('click', e => {
+  const x = e.target.closest('button, a, summary, tr, .lin, .tlp, .placa'); if (!x || x.id === 'balao') return;
+  const linha = x.matches('tr, .lin, .tlp, .placa');
+  uso('clique', linha ? 'linha' : (x.getAttribute('aria-label') || x.textContent), { elemento: x.tagName.toLowerCase() });
+}, true);
+
 // ---------- Sugestões e balão (padrão dos sistemas do Luiz) ----------
 const TIPOS_SUG = ['Ideia de melhoria', 'Algo não funciona', 'Dúvida', 'Urgente: impede o uso'];
 const STATUS_SUG = { nova: 'Nova', em_analise: 'Em análise', aprovada: 'Aprovada', em_execucao: 'Em execução', concluida: 'Concluída', rejeitada: 'Rejeitada', depois: 'Fica para depois' };
@@ -206,7 +237,7 @@ function novaSugestao(pergunta = '', motivo = 'menu') {
   d.querySelector('#sgPrint').onchange = e => { addPrint(e.target.files[0]); e.target.value = ''; };
   d.onpaste = e => { for (const it of e.clipboardData?.items || []) if (it.type.startsWith('image/')) addPrint(it.getAsFile()); };
   d.querySelector('[data-fechar]').onclick = () => { parar(); d.close(); };
-  d.addEventListener('close', () => { parar(); d.onpaste = null; }, { once: true });
+  d.addEventListener('close', () => { parar(); d.onpaste = null; uso('balao', motivo, { evento: 'fechou', resposta: est.enviado ? (est.audio ? 'falou' : 'enviou') : 'desistiu' }); }, { once: true });
   d.querySelector('#sgEnviar').onclick = async ev => {
     const texto = ta.value.trim();
     if (!texto && !est.audio && !est.prints.length) return toast('Escreva ou grave o que você quer contar.');
@@ -220,11 +251,11 @@ function novaSugestao(pergunta = '', motivo = 'menu') {
       const { data, error } = await sb.from('poli_sugestoes').insert({ autor: EU.nome, tipo: d.querySelector('#sgTipo').value, texto: texto || '(só áudio ou print)', tela: location.hash.slice(1), origem: est.audio ? 'voz' : 'texto', contexto, anexos, audio_path }).select().single();
       if (error) throw error;
       DB.sugestoes.push({ ...data, data: data.criado_em.slice(0, 10) });
-      d.close(); toast('Anotado! 🙌'); render();
+      est.enviado = true; d.close(); toast('Anotado! 🙌'); render();
     } catch (e) { console.error(e); ev.target.disabled = false; toast('Não consegui enviar. Tente de novo.'); }
   };
   d.showModal();
-  anotar('balao', motivo);
+  anotar('balao', motivo); uso('balao', motivo, { evento: 'abriu' });
 }
 function responder(id) {
   const s = DB.sugestoes.find(x => x.id === id);
@@ -287,11 +318,12 @@ document.addEventListener('click', e => {
   if ($('#dlg').open) return;
   const chave = b.textContent + location.hash, agora = Date.now();
   cliques = chave === cliques.alvo && agora - cliques.t < 1000 ? { ...cliques, n: cliques.n + 1, t: agora } : { alvo: chave, n: 1, t: agora };
+  if (cliques.n === 3) uso('raiva', b.textContent);
   if (cliques.n >= 3 && !/\+1 bobina|dia/.test(b.textContent)) balaoAuto('travou', 'Parece que alguma coisa travou. Conta pra gente o que você queria fazer?');
 });
 // o sistema recusou algo (aviso de erro ou de "preencha")
 const toastBase = toast;
-window.toast = msg => { toastBase(msg); if (/^(Não consegui|Informe|Escreva|Preencha|O seu perfil)/.test(String(msg))) { anotar('aviso', msg); balaoAuto('recusa', 'O sistema recusou ou não deixou fazer algo. Isso atrapalhou? Conta pra gente.'); } };
+window.toast = msg => { toastBase(msg); uso('aviso', msg, { erro: /^(Não consegui|Informe|Escreva|Preencha|O seu perfil|Este navegador)/.test(String(msg)) }); if (/^(Não consegui|Informe|Escreva|Preencha|O seu perfil)/.test(String(msg))) { anotar('aviso', msg); balaoAuto('recusa', 'O sistema recusou ou não deixou fazer algo. Isso atrapalhou? Conta pra gente.'); } };
 // foi de A para B e voltou para A em menos de 30 s
 let rotas = [];
 window.addEventListener('hashchange', () => {
