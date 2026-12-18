@@ -4,6 +4,7 @@ const SB_URL = 'https://humotachvkvspdfdksii.supabase.co';
 const SB_KEY = 'sb_publishable_IDTPrU_0rBVYey3yhvvR8w_05WaC2Q8'; // chave pública, feita para ir no navegador
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: 'poli-auth' } });
 let EU = null;          // { nome, perfil, user_id }
+let carregado = false; // já houve uma carga: a partir daí, edição local não enviada é preservada
 let espelho = {};       // id da linha -> JSON que está no banco
 let fila = Promise.resolve();
 
@@ -42,6 +43,13 @@ async function carregar() {
   }
   const sug = await sb.from('poli_sugestoes').select('*').order('criado_em');
   if (sug.error) throw sug.error;
+  // edição local ainda não enviada (feita enquanto a carga viajava): guarda para reaplicar
+  const pend = { subir: [], apagar: [] };
+  if (carregado) {
+    const agora = paraLinhas();
+    for (const [id, l] of Object.entries(agora)) if (espelho[id] !== canon(l.dados)) pend.subir.push([id, l]);
+    for (const id in espelho) if (!(id in agora)) pend.apagar.push(id);
+  }
   const d = VAZIO();
   for (const l of linhas) {
     const k = l.id.slice(l.colecao.length + 1);
@@ -54,13 +62,33 @@ async function carregar() {
   DB = d;
   // o espelho nasce do que as telas enxergam, assim valores padrão não viram gravação
   espelho = Object.fromEntries(Object.entries(paraLinhas()).map(([id, l]) => [id, canon(l.dados)]));
+  carregado = true;
+  // reaplica o que era só local: a próxima gravação envia, nada se perde
+  for (const [id, l] of pend.subir) {
+    const k = id.slice(l.colecao.length + 1);
+    if (LISTAS.includes(l.colecao)) { const i = DB[l.colecao].findIndex(x => x.id === k); if (i >= 0) DB[l.colecao][i] = l.dados; else DB[l.colecao].push(l.dados); }
+    else if (MAPAS.includes(l.colecao)) DB[l.colecao][k] = l.dados;
+    else if (l.colecao === 'maquina') DB.config.maquinas[k] = l.dados;
+    else Object.assign(DB.config, l.dados);
+  }
+  for (const id of pend.apagar) {
+    const c = id.split(':')[0], k = id.slice(c.length + 1);
+    if (LISTAS.includes(c)) DB[c] = DB[c].filter(x => x.id !== k);
+    else if (MAPAS.includes(c)) delete DB[c][k];
+    else if (c === 'maquina') delete DB.config.maquinas[k];
+  }
+  if (pend.subir.length || pend.apagar.length) salvar();
 }
 
 function salvar() {
   fila = fila.then(enviar).catch(async e => {
     console.error(e);
-    toast(e.code === '42501' ? 'O seu perfil não pode alterar essa informação.' : 'Não consegui gravar. Confira a internet e tente de novo.');
-    try { await carregar(); render(); } catch (_) { /* sem rede */ }
+    if (e.code === '42501') {
+      toast('O seu perfil não pode alterar essa informação.');
+      espelho = Object.fromEntries(Object.entries(paraLinhas()).map(([id, l]) => [id, canon(l.dados)]));
+      carregado = false; // recusa de permissão: volta ao que o banco tem
+      try { await carregar(); render(); } catch (_) { /* sem rede */ }
+    } else toast('Não consegui gravar. A sua alteração continua na tela e será enviada de novo; confira a internet.');
   });
 }
 async function enviar() {

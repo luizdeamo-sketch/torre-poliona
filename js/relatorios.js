@@ -96,7 +96,7 @@ function relSemana() {
   const peds = montarPedidos();
   const saem = peds.filter(p => p.ab && p.sai && p.sai <= dom).length, atras = peds.filter(p => p.atrasado).length, sem = peds.filter(p => p.ab && p.semData).length;
   const risco = MAQS.reduce((s, m) => s + agendadasEmRisco(m), 0);
-  const filaM = MAQS.map(m => { const l = [...saidas(m).values()].sort().at(-1); return `${m} mm: fila até ${dBR(l)}`; });
+  const filaM = MAQS.map(m => { const f = previsao(m); return f.fim ? `${m} mm: fila até ${dBR(f.fim)}` : `${m} mm: ${f.total ? t1(f.total) + ' na fila' : 'sem fila programada'}`; }); // mesma conta da Fábrica
   const mp = typeof planoMaterial === 'function' && DB.config.material ? DB.config.material : null;
   const linhas = [
     ['Já saiu esta semana', kg(Math.round(soma(feitas, i => i.kgBoa ?? kgProg(i)))) + ` em ${feitas.length} ordens`],
