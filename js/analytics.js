@@ -1,94 +1,107 @@
-// Analytics: como o sistema está sendo usado e onde as pessoas travam. Só o gestor vê (o banco também só deixa o gestor ler).
-// Fala das telas, não de produtividade das pessoas. Lê poli_eventos, que nunca guarda o que a pessoa digita.
-const An = { dias: 7, teste: false, eventos: null, membros: null, carregando: false, erro: '' };
-const NOMES_TELA = { apresentacao: 'Apresentação', fabrica: 'Fábrica', pedidos: 'Pedidos', maquina: 'Minha máquina', financeiro: 'Caixa e Lucro', relatorios: 'Relatórios', analytics: 'Analytics', sugestoes: 'Sugestões', dados: 'Dados e Trello', pessoas: 'Pessoas', comercial: 'Comercial' };
-const nomeTela = r => NOMES_TELA[r] || r || '—';
+// Analytics: estatística da operação (clientes, períodos, quantidades). Tudo sai das mesmas ordens (DB.itens) das outras telas.
+// O painel de uso do sistema ficou em "Uso da Torre" (js/uso.js), no menu da engrenagem.
+const Es = { dias: Number(localStorage.getItem(CHAVE + '-es') ?? 90) };
+if (![30, 90, 0].includes(Es.dias)) Es.dias = 90;
+const segDe = d => somaDias(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
+const kgReal = i => i.kgBoa ?? kgProg(i) ?? 0;
+const mediana = l => { const s = [...l].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+const COR_A = 'var(--acao)', COR_B = '#1c1917';
 
-async function anCarregar() {
-  An.carregando = true; An.erro = '';
-  const de = new Date(Date.now() - An.dias * 864e5).toISOString();
-  try {
-    let tudo = [];
-    for (let p = 0; p < 10; p++) {   // 1000 por vez; 10 mil eventos é muito mais do que a fábrica gera em 30 dias
-      const { data, error } = await sb.from('poli_eventos').select('em,email,sessao,tipo,rota,alvo,detalhe').gte('em', de).order('em').range(p * 1000, p * 1000 + 999);
-      if (error) throw error;
-      tudo = tudo.concat(data);
-      if (data.length < 1000) break;
-    }
-    An.eventos = tudo;
-    const m = await sb.from('poli_membros').select('email,nome,perfil,ativo,user_id');
-    An.membros = m.data || [];
-  } catch (e) { console.error(e); An.erro = 'Não consegui ler o registro de uso agora. Tente de novo em instantes.'; }
-  An.carregando = false;
-  if (location.hash === '#analytics') render();
+// barras horizontais: [rótulo, valor, observação]
+function gBarras(linhas, f = t1, cor = COR_A) {
+  const m = Math.max(1, ...linhas.map(l => l[1]));
+  return `<div class="hb">${linhas.map(([r, v, x]) => `<div class="hl" title="${esc(r)}: ${esc(f(v))}"><span class="hr">${esc(r)}</span><span class="hbar"><i style="width:${Math.max(1.5, v / m * 100)}%;background:${cor}"></i></span><span class="hv">${esc(f(v))}${x ? ` <small>${esc(x)}</small>` : ''}</span></div>`).join('')}</div>`;
 }
+// colunas por semana. series: [{nome, cor, v:[...]}]. empilhado: soma na mesma coluna; senão lado a lado.
+function gColunas(rotulos, series, empilhado) {
+  const tot = i => empilhado ? soma(series, s => s.v[i]) : Math.max(...series.map(s => s.v[i]));
+  const m = Math.max(1, ...rotulos.map((_, i) => tot(i)));
+  const leg = `<div class="gleg">${series.map(s => `<span><i style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('')}</div>`;
+  const cols = rotulos.map((r, i) => {
+    const dica = `Semana de ${r}: ` + series.map(s => `${s.nome} ${t1(s.v[i])}`).join(' · ') + (i === rotulos.length - 1 ? ' (semana em andamento)' : '');
+    const barras = series.map(s => `<b style="height:${s.v[i] / m * 100}%;background:${s.cor}"></b>`).join('');
+    return `<div class="cg ${i === rotulos.length - 1 ? 'parcial' : ''}" title="${esc(dica)}"><div class="cb ${empilhado ? 'emp' : ''}">${barras}</div><span class="cl">${r}</span></div>`;
+  }).join('');
+  return `${leg}<div class="cols" role="img" aria-label="${esc(series.map(s => s.nome).join(' e '))} por semana"><span class="gmax">${t1(m)}</span>${cols}</div>`;
+}
+const variacao = (a, b) => b > 0 ? `${a >= b ? '▲' : '▼'} ${fmt(Math.abs(a / b - 1) * 100)}% no período anterior` : '';
 
 TELAS.analytics = el => {
-  if (EU.perfil !== 'gestor') { el.innerHTML = '<div class="vazio">Esta tela é só do gestor.</div>'; return; }
-  const topoHtml = topo('Analytics', 'Como a Torre está sendo usada') +
-    `<div class="barra"><span class="nota">Período:</span>${[1, 7, 30].map(n => `<button class="${An.dias === n ? 'b' : 's'}" data-ad="${n}">${n === 1 ? 'Hoje e ontem' : n + ' dias'}</button>`).join('')}
-     <label class="nota"><input type="checkbox" id="anTeste" ${An.teste ? 'checked' : ''}> incluir testes do Luiz</label></div>`;
-  const ligar = () => {
-    el.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { An.dias = +b.dataset.ad; An.eventos = null; render(); });
-    const t = $('#anTeste'); if (t) t.onchange = () => { An.teste = t.checked; render(); };
-  };
-  if (An.erro) { el.innerHTML = topoHtml + `<div class="vazio">${An.erro}</div>`; ligar(); return; }
-  if (!An.eventos) { el.innerHTML = topoHtml + '<div class="vazio">Lendo o registro de uso…</div>'; ligar(); if (!An.carregando) anCarregar(); return; }
+  const h = hoje(), todos = DB.itens;
+  const primeiro = todos.map(i => i.dataPedido).filter(Boolean).sort()[0] || h;
+  const de = Es.dias ? somaDias(h, -Es.dias) : primeiro, antDe = Es.dias ? somaDias(de, -Es.dias) : null;
+  const rot = d => dBR(d).slice(0, 5);
+  const ped = todos.filter(i => i.dataPedido && i.dataPedido >= de && i.dataPedido <= h);
+  const pedAnt = antDe ? todos.filter(i => i.dataPedido >= antDe && i.dataPedido < de) : [];
+  const feitas = todos.filter(i => i.status === 'produzido' && i.dataFim && i.dataFim >= de && i.dataFim <= h);
+  const feitasAnt = antDe ? todos.filter(i => i.status === 'produzido' && i.dataFim >= antDe && i.dataFim < de) : [];
+  const chavePed = i => i.pedido || 'sem nº · ' + (i.cliente || '?');
+  const nPed = l => new Set(l.map(chavePed)).size;
+  const kgFeito = soma(feitas, kgReal), kgPed = soma(ped, i => kgProg(i) || 0), kgAberto = soma(todos.filter(aberta), i => kgProg(i) || 0);
 
-  const LUIZ = ['luizdeamo@gmail.com', 'luiz.amo@capacitycase.com.br'];
-  const ev = An.eventos.filter(e => An.teste || !LUIZ.includes((e.email || '').toLowerCase()));
-  const nome = em => (An.membros || []).find(m => (m.email || '').toLowerCase() === (em || '').toLowerCase())?.nome || em || '—';
-  const por = (l, f) => { const o = {}; for (const x of l) { const k = f(x); (o[k] ||= []).push(x); } return o; };
-  const topN = (o, n = 8) => Object.entries(o).sort((a, b) => b[1].length - a[1].length).slice(0, n);
-  const tipo = t => ev.filter(e => e.tipo === t);
-  const recusas = ev.filter(e => e.tipo === 'aviso' && e.detalhe?.erro);
-  const raiva = tipo('raiva'), erros = tipo('erro');
-  const hora = e => new Date(e.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  // semanas do período
+  const semanas = []; for (let s = segDe(de); s <= h; s = somaDias(s, 7)) semanas.push(s);
+  const naSemana = (l, campo, s) => l.filter(i => i[campo] >= s && i[campo] < somaDias(s, 7));
+  const entrou = semanas.map(s => soma(naSemana(ped, 'dataPedido', s), i => kgProg(i) || 0));
+  const saiu = semanas.map(s => soma(naSemana(feitas, 'dataFim', s), kgReal));
+  const porMaq = m => semanas.map(s => soma(naSemana(feitas.filter(i => i.maquina === m), 'dataFim', s), kgReal));
+  const rotulos = semanas.map(rot);
 
-  const pessoas = Object.entries(por(ev, e => e.email)).map(([em, l]) => ({
-    em, telas: l.filter(e => e.tipo === 'tela').length, cliques: l.filter(e => e.tipo === 'clique').length,
-    sessoes: new Set(l.map(e => e.sessao)).size, ultimo: l.at(-1).em
-  })).sort((a, b) => b.ultimo.localeCompare(a.ultimo));
-  const semAcesso = (An.membros || []).filter(m => m.ativo && !LUIZ.includes((m.email || '').toLowerCase()) && !pessoas.some(p => (p.em || '').toLowerCase() === (m.email || '').toLowerCase()));
+  // clientes
+  const cli = {}; for (const i of ped) { const c = i.cliente || 'sem cliente'; (cli[c] ||= { kg: 0, ped: new Set() }).kg += kgProg(i) || 0; cli[c].ped.add(chavePed(i)); }
+  const ranking = Object.entries(cli).sort((a, b) => b[1].kg - a[1].kg);
+  const top5 = soma(ranking.slice(0, 5), x => x[1].kg), nClientes = ranking.length;
+  const temHistorico = primeiro <= somaDias(de, -30);
+  const comparavel = !!antDe && primeiro <= antDe;
+  const antes = new Set(todos.filter(i => i.dataPedido && i.dataPedido < de).map(i => i.cliente));
+  const novos = temHistorico ? ranking.filter(([c]) => !antes.has(c)).length : 0;
 
-  // tempo em cada tela: cada evento "tela" diz quanto a pessoa ficou na anterior
-  const tempo = {};
-  for (const e of tipo('tela')) { const a = e.detalhe?.anterior, ms = e.detalhe?.ms_na_anterior; if (a && ms > 0 && ms < 30 * 60e3) (tempo[a] ||= []).push(ms); }
-  const telas = Object.entries(por(tipo('tela'), e => e.rota)).sort((a, b) => b[1].length - a[1].length);
-  const abertas = new Set(telas.map(t => t[0])), todas = PERFIS.gestor.filter(k => TELAS[k] && k !== 'apresentacao');
-  const nuncaAbertas = todas.filter(k => !abertas.has(k));
+  // prazo: do pedido até ficar pronto
+  const prazos = feitas.filter(i => i.dataPedido).map(i => dias(i.dataPedido, i.dataFim)).filter(d => d != null && d >= 0);
+  const faixas = [['Até 3 dias', 0, 3], ['4 a 7 dias', 4, 7], ['8 a 14 dias', 8, 14], ['15 a 30 dias', 15, 30], ['Mais de 30 dias', 31, 1e9]]
+    .map(([r, a, b]) => [r, prazos.filter(d => d >= a && d <= b).length, prazos.length ? fmt(prazos.filter(d => d >= a && d <= b).length / prazos.length * 100) + '%' : '']);
+  const med = mediana(prazos);
 
-  // vai-e-volta: A → B → A em menos de 30 s na mesma sessão
-  const vv = {};
-  for (const l of Object.values(por(tipo('tela'), e => e.sessao))) for (let i = 2; i < l.length; i++) if (l[i].rota === l[i - 2].rota && l[i].rota !== l[i - 1].rota && new Date(l[i].em) - new Date(l[i - 2].em) < 30e3) { const k = nomeTela(l[i].rota) + ' → ' + nomeTela(l[i - 1].rota) + ' → volta'; (vv[k] ||= []).push(l[i]); }
+  // o que mais sai
+  const larg = {}; for (const i of ped) { const k = i.largura ? fmt(i.largura, 1) + ' m' : 'sem largura'; larg[k] = (larg[k] || 0) + (kgProg(i) || 0); }
+  const pag = {}; for (const i of ped) { const k = i.etiqueta || 'Sem etiqueta'; pag[k] = (pag[k] || 0) + (kgProg(i) || 0); }
+  const kgBob = {}; for (const i of ped) { const k = i.kgBobina ? fmt(i.kgBobina) + ' kg' : '—'; kgBob[k] = (kgBob[k] || 0) + (i.bobinas || 0); }
+  const topBob = Object.entries(kgBob).sort((a, b) => b[1] - a[1]).slice(0, 6);
 
-  const cliques = topN(por(tipo('clique'), e => nomeTela(e.rota) + ' · ' + (e.alvo || '?')), 10);
-  const sug = DB.sugestoes.filter(s => (s.status || 'nova') === 'nova' && !s.retorno);
-  const balao = por(ev.filter(e => e.tipo === 'balao' && e.detalhe?.evento === 'abriu'), e => e.alvo || '?');
-
-  const rel = por(ev.filter(e => e.tipo === 'relatorio'), e => e.alvo);
-
-  el.innerHTML = topoHtml + `
-    <div class="kpis">
-      ${kpi('Pessoas que entraram', pessoas.length, 'Nenhuma ainda')}${kpi('Telas abertas', tipo('tela').length, 'Nenhuma')}${kpi('Cliques', tipo('clique').length, 'Nenhum')}
-      ${kpi('Recusas do sistema', recusas.length)}${kpi('Cliques repetidos', raiva.length)}${kpi('Erros de programa', erros.length)}
+  const saldo = kgPed - kgFeito;
+  const sem = (a, b) => `<p class="nota">${a}</p>${b || ''}`;
+  el.innerHTML = `${topo('Analytics', 'A operação em números')}
+    <div class="barra"><span class="nota">Período:</span>${[[30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].map(([n, t]) => `<button class="${Es.dias === n ? 'b' : 's'}" data-es="${n}">${t}</button>`).join('')}<span class="nota">${dBR(de)} a ${dBR(h)}</span></div>
+    <div class="kpis cinco">
+      ${kpi('Produzido', t1(kgFeito), 'nada')}${kpi('Pedidos recebidos', fmt(nPed(ped)), 'nenhum')}${kpi('Clientes com pedido', fmt(nClientes), 'nenhum')}
+      ${kpi('Prazo típico', med == null ? null : fmt(med) + ' dias', 'sem dados')}${kpi('Fila aberta hoje', t1(kgAberto), 'vazia')}
     </div>
-    ${!ev.length ? '<div class="caixa">Ainda não há uso registrado neste período. Os números começam a aparecer quando alguém, além de você, abrir a Torre.</div>' : ''}
-    ${erros.length ? `<h2>Erros de programa <small>são nossos: precisam de correção</small></h2>${tabela(['Quando', 'Quem', 'Tela', 'Erro'], erros.slice(-10).reverse().map(e => [hora(e), esc(nome(e.email)), nomeTela(e.rota), esc(e.alvo)]))}` : ''}
-    <h2>Quem usou</h2>${tabela(['Pessoa', 'Última vez', 'Visitas', 'Telas abertas', 'Cliques'], pessoas.map(p => [esc(nome(p.em)), hora({ em: p.ultimo }), p.sessoes, p.telas, p.cliques]), 'Ninguém além de você usou neste período.')}
-    ${semAcesso.length ? `<p class="nota">Têm acesso e não abriram neste período: ${semAcesso.map(m => esc(m.nome) + (m.user_id ? '' : ' (ainda não criou a senha)')).join(', ')}.</p>` : ''}
-    <h2>Onde as pessoas travam</h2>
-    ${tabela(['Sinal', 'Tela', 'O que aconteceu', 'Vezes'], [
-      ...topN(por(recusas, e => nomeTela(e.rota) + '|' + e.alvo), 6).map(([k, l]) => ['Sistema recusou', k.split('|')[0], esc(k.split('|')[1]), l.length]),
-      ...topN(por(raiva, e => nomeTela(e.rota) + '|' + e.alvo), 6).map(([k, l]) => ['3 cliques seguidos', k.split('|')[0], 'botão ' + esc(k.split('|')[1]), l.length]),
-      ...topN(vv, 5).map(([k, l]) => ['Foi e voltou', '', esc(k), l.length]),
-      ...Object.entries(balao).filter(([k]) => k !== 'menu').map(([k, l]) => ['Balão se ofereceu', '', { travou: 'por travamento', recusa: 'por recusa do sistema', desfez: 'depois de desfazer', voltou: 'por vai-e-volta' }[k] || esc(k), l.length])
-    ], 'Nenhum sinal de dúvida neste período.')}
-    <h2>Telas mais usadas</h2>${tabela(['Tela', 'Aberturas', 'Tempo médio'], telas.map(([r, l]) => { const t = tempo[r]; return [nomeTela(r), l.length, t ? fmt(t.reduce((a, b) => a + b, 0) / t.length / 1000) + ' s' : '—']; }), 'Sem dados.')}
-    ${nuncaAbertas.length && ev.length ? `<p class="nota">Ninguém abriu: ${nuncaAbertas.map(nomeTela).join(', ')}.</p>` : ''}
-    <h2>Onde mais clicam</h2>${tabela(['Tela · botão', 'Cliques'], cliques.map(([k, l]) => [esc(k), l.length]), 'Sem dados.')}
-    <h2>Relatórios</h2>${tabela(['Relatório', 'Aberto', 'Impresso', 'Copiado'], Object.entries(rel).map(([k, l]) => [esc(REL_LISTA.find(r => r[0] === k)?.[1] || k), l.filter(e => e.detalhe?.acao === 'abriu').length, l.filter(e => e.detalhe?.acao === 'imprimir').length, l.filter(e => e.detalhe?.acao === 'copiar').length]), 'Nenhum relatório aberto ainda.')}
-    <h2>Sugestões <small>${sug.length} sem resposta</small></h2>${sug.length ? tabela(['Data', 'Quem', 'Tipo', 'Sugestão'], sug.slice(-8).reverse().map(s => [dBR(s.data), esc(s.autor), esc(s.tipo), esc(s.texto.slice(0, 140))])) + '<div class="barra"><button class="s" onclick="location.hash=\'#sugestoes\'">Responder em Sugestões</button></div>' : '<div class="vazio">Nada esperando resposta.</div>'}
-    <p class="nota">Este painel mostra telas, botões e avisos do sistema. Nunca mostra o que a pessoa digitou. Ele serve para ajustar a Torre, não para avaliar ninguém.</p>`;
-  ligar();
+    <p class="nota">${comparavel ? [variacao(kgFeito, soma(feitasAnt, kgReal)) && 'Produção: ' + variacao(kgFeito, soma(feitasAnt, kgReal)), variacao(nPed(ped), nPed(pedAnt)) && 'Pedidos: ' + variacao(nPed(ped), nPed(pedAnt))].filter(Boolean).join(' · ') : `Os dados do Trello começam em ${dBR(primeiro)}; por isso ainda não dá para comparar com o período anterior.`}</p>
+
+    <div class="gcols">
+    <section class="graf cheia"><h2>O que entrou e o que saiu, por semana</h2>
+      ${sem(`Entraram ${t1(kgPed)} em pedidos e saíram ${t1(kgFeito)} de produção: a fila ${saldo >= 0 ? 'cresceu' : 'diminuiu'} ${t1(Math.abs(saldo))} no período. Se a barra escura passa da laranja várias semanas seguidas, a fábrica está acumulando.`, gColunas(rotulos, [{ nome: 'Entrou (pedidos)', cor: COR_B, v: entrou }, { nome: 'Saiu (produzido)', cor: COR_A, v: saiu }]))}
+    </section>
+    <section class="graf cheia"><h2>Produção por semana e por máquina</h2>
+      ${sem(`75 mm: ${t1(soma(porMaq('75'), x => x))} · 120 mm: ${t1(soma(porMaq('120'), x => x))} no período. A última coluna é a semana em andamento.`, gColunas(rotulos, [{ nome: '120 mm', cor: COR_B, v: porMaq('120') }, { nome: '75 mm', cor: COR_A, v: porMaq('75') }], true))}
+    </section>
+    <section class="graf"><h2>Quem mais pede <small>kg no período</small></h2>
+      ${sem(`${nClientes} clientes fizeram pedido${novos ? `, ${novos} deles pela primeira vez` : ''}. Os 5 maiores respondem por ${kgPed ? fmt(top5 / kgPed * 100) : 0}% do volume.`,
+        gBarras(ranking.slice(0, 10).map(([c, x]) => [c, x.kg, `${x.ped.size} ped.`])))}
+    </section>
+    <section class="graf"><h2>Quanto tempo leva <small>do pedido até ficar pronto</small></h2>
+      ${prazos.length ? sem(`Em metade dos pedidos, a lona ficou pronta em até ${fmt(med)} dias corridos (${prazos.length} ordens prontas no período).`, gBarras(faixas, v => fmt(v) + ' ordens', COR_B)) : '<div class="vazio">Nenhuma ordem pronta neste período.</div>'}
+    </section>
+    <section class="graf"><h2>Largura da lona <small>kg pedidos</small></h2>
+      ${sem('Qual largura mais sai, para planejar bobina e matéria-prima.', gBarras(Object.entries(larg).sort((a, b) => b[1] - a[1]).slice(0, 8)))}
+    </section>
+    <section class="graf"><h2>Peso da bobina <small>bobinas pedidas</small></h2>
+      ${sem('Os pesos que mais se repetem nos pedidos.', gBarras(topBob, v => fmt(v) + ' bob.', COR_B))}
+    </section>
+    <section class="graf"><h2>Como os pedidos são pagos <small>kg por etiqueta</small></h2>
+      ${sem(`Só ${fmt(soma(ped.filter(i => i.etiqueta), i => kgProg(i) || 0) / Math.max(1, kgPed) * 100)}% do volume tem etiqueta financeira no Trello. Quanto mais etiquetado, mais confiável a leitura de caixa.`, gBarras(Object.entries(pag).sort((a, b) => b[1] - a[1]).slice(0, 7)))}
+    </section>
+    </div>
+    <p class="nota">Pedidos contam pela data em que entraram; produção, pela data em que a ordem foi marcada como pronta. Passe o mouse (ou toque) numa barra para ver o valor.</p>`;
+  el.querySelectorAll('[data-es]').forEach(b => b.onclick = () => { Es.dias = +b.dataset.es; localStorage.setItem(CHAVE + '-es', Es.dias); render(); });
 };

@@ -11,7 +11,7 @@ const LISTAS = ['itens', 'clientes', 'horas', 'paradas', 'devolucoes', 'lancamen
 const MAPAS = ['dre', 'balanco', 'caixaPassado', 'produtos'];
 // a segunda tela de cada lista é a de entrada do perfil
 const PERFIS = {
-  gestor: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'financeiro', 'relatorios', 'analytics', 'sugestoes', 'dados', 'pessoas', 'comercial'],
+  gestor: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'financeiro', 'relatorios', 'analytics', 'sugestoes', 'dados', 'pessoas', 'uso', 'comercial'],
   pcp: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'relatorios', 'sugestoes', 'dados', 'comercial'],
   producao: ['apresentacao', 'maquina', 'fabrica', 'sugestoes'],
   comercial: ['apresentacao', 'pedidos', 'fabrica', 'relatorios', 'sugestoes', 'comercial'],

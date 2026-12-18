@@ -102,7 +102,7 @@ function graficoLinha(rotulos, v, nome) {
 const TELAS = {}, MENU = [
   ['apresentacao', 'Apresentação'], ['fabrica', 'Fábrica'], ['pedidos', 'Pedidos'], ['maquina', 'Minha máquina'],
   ['financeiro', 'Caixa e Lucro'], ['relatorios', 'Relatórios'], ['analytics', 'Analytics'], ['sugestoes', 'Sugestões']
-], ENGRENAGEM = [['dados', 'Dados e Trello'], ['pessoas', 'Pessoas']];
+], ENGRENAGEM = [['dados', 'Dados e Trello'], ['pessoas', 'Pessoas'], ['uso', 'Uso da Torre']];
 function render() {
   if (!EU) return;
   const pode = PERFIS[EU.perfil];
