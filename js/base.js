@@ -115,6 +115,7 @@ function render() {
   $('#menu').innerHTML = ordem.map(link).join('') +
     `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k)).map(link).join('')}<a href="javascript:sair()">Sair</a></div></details>`;
   TELAS[id]($('#tela'));
+  if (typeof alertaTopo === 'function') alertaTopo(id);
   if (typeof retornoNaTela === 'function') retornoNaTela(id);
   if (typeof usoTela === 'function') usoTela(id);
 }

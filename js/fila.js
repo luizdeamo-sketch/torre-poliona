@@ -2,7 +2,7 @@
 // Tudo sai das mesmas ordens (DB.itens) e dos dias parados (DB.paradas com diaTodo). Desenho do conselho de 17/12/2026.
 const Fila = { maq: localStorage.getItem(CHAVE + '-maq') || '120', filtro: '', dia: '', busca: '', sel: new Set(), arrastando: null, ped: 'abertos', pedBusca: '', aberto: '', dias: new Set() };
 const MAQS = ['75', '120'];
-const COR_ETQ = { 'À vista - pago': '#7b4bb3', 'A receber': '#2563b0', 'Cresol': '#e0a800', 'Gold': '#c9372c', 'Firenze': '#2f8f4e', 'OUB': '#1c1917' };
+const COR_ETQ = { 'À vista - pago': '#7b4bb3', 'A receber': '#2563b0', 'Cresol': '#e0a800', 'Gold': '#c9372c', 'Firenze': '#2f8f4e', 'OUB': '#141414' };
 const podeProgramar = () => EU && ['gestor', 'pcp', 'comercial'].includes(EU.perfil);
 const podeMarcarDia = () => EU && ['gestor', 'pcp', 'producao'].includes(EU.perfil);
 const porPos = (a, b) => (a.pos ?? 1e15) - (b.pos ?? 1e15);
@@ -463,3 +463,13 @@ TELAS.maquina = el => {
     parou: () => { Prod.data = h; Prod.maq = m; novaParada(); }
   })[x.dataset.ac]());
 };
+
+// Faixa fina sob o menu: o que já passou do dia programado (aparece em todas as telas, some quando não há nada)
+function alertaTopo(id) {
+  const a = $('#alerta'); if (!a) return;
+  const l = id === 'apresentacao' ? [] : DB.itens.filter(atrasada);
+  a.hidden = !l.length;
+  if (!l.length) return;
+  a.innerHTML = `<b>${l.length} ${l.length === 1 ? 'ordem passou' : 'ordens passaram'} do dia programado</b><span class="n">${t1(soma(l, kgProg))}</span><a href="#fabrica" id="verAtraso">Ver as ordens</a>`;
+  $('#verAtraso').onclick = () => { Fila.filtro = 'atrasadas'; Fila.dia = ''; Fila.busca = ''; if (location.hash === '#fabrica') render(); };
+}

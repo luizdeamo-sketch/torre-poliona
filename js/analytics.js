@@ -7,7 +7,7 @@ if (![30, 90, 0].includes(Es.dias)) Es.dias = 90;
 const segDe = d => somaDias(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
 const kgReal = i => i.kgBoa ?? kgProg(i) ?? 0;
 const mediana = l => { const s = [...l].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
-const COR_A = 'var(--acao)', COR_B = '#1c1917', COR_N = '#8a7f74', COR_G = '#b8afa5';   // laranja só para o que atrasou ou desviou
+const COR_A = 'var(--acao)', COR_B = '#141414', COR_N = '#8d8d89', COR_G = '#b4b4b0';   // laranja só para o que atrasou ou desviou
 const nt = v => v >= 9950 ? fmt(v / 1000) : fmt(v / 1000, 1);   // toneladas sem a unidade, para caber em cima da barra
 const estreito = () => innerWidth < 700;
 const largura = cheia => {

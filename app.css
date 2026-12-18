@@ -464,3 +464,102 @@ details.mais[open]>summary{margin-bottom:14px}
 @media (max-width:700px){.tmaq th,.tmaq td{padding:8px 10px;font-size:14px}.tmaq tbody th{font-size:11px}}
 @media (max-width:700px){.tmaq{table-layout:fixed}.tmaq tbody th{white-space:normal;width:30%;font-size:10px;letter-spacing:.3px}.tmaq th,.tmaq td{padding:8px 7px;overflow-wrap:anywhere}.tmaq .placa{padding:12px 8px;font-size:14px}}
 .tmaq td{white-space:normal}
+
+/* ============ v25: novo visual (Claude Design, 18/12/2026) ============
+   Industrial moderno: preto + laranja Poliona + branco, menu fino em cima, tabelas compactas,
+   botões pequenos, números em fonte mono. O botão grande fica só na tela do operador. */
+:root{--r:4px;--preto:#141414;--laranja:#d9531e;--acao:#c2410c;--creme:#f4f4f3;--areia:#ececea;--claro:#fafaf8;--linha:#e0e0dc;--suave:#5f5f5b;--olho:#9a3a0d;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+body{background:var(--creme);font:14px/1.4 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif}
+main{padding:18px 24px 96px}
+/* menu */
+header{padding:0 24px;gap:6px 22px;min-height:48px;background:var(--preto);color:#fff}
+.marca{flex-direction:row;align-items:center;gap:9px}
+.marca b{font-size:17px;font-weight:600;letter-spacing:-.3px;align-items:center}
+.ilhos{width:13px;height:13px;border-width:3.5px;margin:0 .5px}
+.marca span{margin:0;padding-left:9px;border-left:1px solid #3a3a38;font-size:11px;letter-spacing:0;text-transform:none;color:#8d8d89}
+nav{gap:0;flex:1 1 auto;align-items:stretch}
+nav a{display:flex;align-items:center;height:48px;padding:0 12px;border-radius:0;font-weight:400;font-size:13.5px;color:#b4b4b0;border-bottom:2px solid transparent}
+nav a:hover{color:#fff}
+nav a.on{background:transparent;color:#fff;border-bottom-color:var(--laranja)}
+/* faixa de alerta */
+#alerta{background:#fde9df;color:#7a2a08;font-size:13px;padding:6px 24px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;border-bottom:1px solid #f4cdb9}
+#alerta b{font-weight:600}
+#alerta a{color:inherit;text-decoration:underline}
+/* títulos */
+.topo{margin-bottom:14px}
+.topo .olho{font-size:11px;letter-spacing:.8px}
+.topo h1,h1{font-size:20px;font-weight:600;letter-spacing:-.2px;margin:2px 0 0}
+h2{font-size:14.5px;font-weight:600;margin:20px 0 10px}
+/* botões e campos pequenos */
+button.b{min-height:30px;padding:0 12px;font:500 13px "IBM Plex Sans",Arial,sans-serif;border-radius:var(--r);background:var(--acao)}
+button.b:hover{background:#9a3412}
+button.s{min-height:30px;padding:0 12px;font:500 13px "IBM Plex Sans",Arial,sans-serif;border-radius:var(--r)}
+button.x{font-size:12.5px;padding:4px 6px}
+input,select,textarea{min-height:32px;padding:5px 10px;border-radius:var(--r);border-color:#d4d4d0;font-size:13.5px}
+input[type=checkbox]{width:16px;height:16px;min-height:0}
+.abas{gap:4px;margin-bottom:14px;border-bottom:1px solid var(--linha)}
+.abas button{min-height:0;padding:9px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;font:400 13.5px "IBM Plex Sans",Arial,sans-serif;color:var(--suave)}
+.abas button.on{background:transparent;color:var(--preto);border-bottom-color:var(--laranja)}
+.seg{background:#e4e4e1;padding:3px;gap:3px}
+.seg button{min-height:28px;padding:0 12px;font:500 13px "IBM Plex Sans",Arial,sans-serif}
+.barra{gap:8px;margin-bottom:12px}
+label.c{font-size:12px;font-weight:500}
+/* filtros da Fábrica viram abas */
+.chips{gap:0;margin:14px 0 12px;border-bottom:1px solid var(--linha)}
+.chip{min-height:0;padding:9px 2px;margin-right:22px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--suave);font:400 13.5px "IBM Plex Sans",Arial,sans-serif;align-items:baseline}
+.chip b{font:500 13.5px var(--mono);color:var(--preto)}
+.chip.on{background:transparent;color:var(--preto);border-bottom-color:var(--laranja)}
+.chip.ruim,.chip.ruim b{color:var(--verm)}
+.chip.on.ruim b{color:var(--verm)}
+.chip.fixo{margin-left:auto;margin-right:0;border-bottom-color:transparent}
+.chip.fixo b{color:var(--verde)}
+/* tabelas compactas */
+th,td{padding:6px 10px;border-bottom:1px solid #ececea}
+th{font-size:11px;font-weight:500;letter-spacing:.5px}
+.lin .abre{min-height:34px;gap:8px}
+.lin .med{font-size:13.5px}
+.lin .ped,.lin .bob,.lin .kgs{font-family:var(--mono);font-size:13px}
+.lin .sel{place-items:center}
+.lin{border-top:1px solid #ececea;padding-right:8px}
+.pronta{min-height:26px;padding:0 10px;font:500 12px "IBM Plex Sans",Arial,sans-serif;border-radius:var(--r)}
+.grupo h3{padding:8px 14px;font-size:13.5px}
+.ordens,.regua,.tmaq-w{border:1px solid var(--linha);border-radius:var(--r)}
+.regua{padding:8px}
+.regua .d{padding:6px 2px;flex-basis:54px}
+.regua .niv{width:18px;height:56px;border-radius:3px}
+.regua .niv i{border-radius:2px 2px 0 0}
+.regua b,.regua small,.regua em{font-family:var(--mono)}
+.regua .d.on{border-color:var(--laranja)}
+/* tabela das máquinas */
+.tmaq{font-size:13.5px}
+.tmaq th,.tmaq td{padding:6px 14px}
+.tmaq tbody th{font-weight:500;font-size:11.5px}
+.tmaq td{font-family:var(--mono)}
+.tmaq td b{font-weight:500}
+.tmaq .placa{padding:8px 14px;font:600 13.5px "IBM Plex Sans",Arial,sans-serif;background:#141414;color:#b4b4b0;border-radius:0}
+.tmaq .placa i{width:10px;height:10px;border-width:2.5px}
+.tmaq .placa.on{background:#141414;color:#fff;box-shadow:inset 0 -2px var(--laranja)}
+.tmaq .placa.on i{border-color:var(--laranja)}
+.tmaq .ruimtxt{color:var(--acao)}
+/* cartões e números */
+.kpi,.graf,.col,.material{border-radius:var(--r)}
+.kpi b,.hv,.rleg{font-family:var(--mono);font-weight:500}
+.kpi b{font-size:24px}
+.graf{padding:14px 16px}
+.graf h2{font-size:14.5px}
+/* lote e dialogs */
+.lote{border-radius:var(--r)}
+dialog{border-radius:var(--r);padding:20px}
+#faixa{background:var(--acao)}
+#faixa button{padding:6px 12px;border-radius:var(--r)}
+/* o operador mantém botões grandes para tocar */
+.operador button.b,.operador button.s,.grandes .b,.grandes .s{min-height:48px;font-size:15px;font-weight:600}
+@media (max-width:700px){
+  header{padding:6px 14px;min-height:0}
+  nav{flex-wrap:wrap}
+  nav a{height:38px;padding:0 9px;font-size:13px}
+  main{padding:14px 14px 96px}
+  #alerta{padding:6px 14px}
+  .chip{margin-right:14px}
+  .chip.fixo{margin-left:0;width:100%}
+}
