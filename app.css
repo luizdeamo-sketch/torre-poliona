@@ -604,3 +604,28 @@ dialog{border-radius:var(--r);padding:20px}
 }
 .barra.acao input[type=search]{flex:0 1 380px;min-width:200px}
 .barra.acao{align-items:center}
+
+/* ============ v27: Caixa e Lucro refinado ============ */
+td.n,th.n{text-align:right}
+td.n{font-family:var(--mono);font-size:13px}
+td.neg{color:var(--verm)}
+.tb{background:#fff;border:1px solid var(--linha);border-radius:var(--r);overflow-x:auto}
+.tb th{background:#fafaf8;border-bottom:1px solid var(--linha);padding:7px 12px}
+.tb td{padding:7px 12px}
+.tb tbody tr:hover td{background:#fafaf8}
+.tb tbody tr:last-child td{border-bottom:0}
+.tb td .x{padding:2px 6px;font-size:12px}
+/* avisos no tom da faixa de alerta */
+.aviso{background:#fde9df;color:#7a2a08;border:1px solid #f4cdb9;border-radius:var(--r);padding:8px 14px;margin:10px 0;font-weight:500;font-size:13.5px}
+.aviso.ok{background:#e3f1e7;color:#1b5e32;border-color:#c5e0cd}
+/* vazio discreto */
+.vazio{padding:14px 16px;font-size:13px;border:1px dashed #cfcfca;background:transparent;text-align:left}
+/* subabas (Diária, Semanal, Mensal) viram controle segmentado */
+#finCorpo .abas{display:inline-flex;gap:2px;margin:0 0 12px;padding:3px;border:0;background:#e4e4e1;border-radius:var(--r)}
+#finCorpo .abas button{padding:5px 14px;border:0;border-radius:3px;font-size:13px}
+#finCorpo .abas button.on{background:#fff;color:var(--preto);box-shadow:0 1px 1px rgba(0,0,0,.08)}
+/* gráficos de linha */
+svg.g{width:100%;height:auto;max-height:260px;background:#fff;border:1px solid var(--linha);border-radius:var(--r);padding:8px 10px;box-sizing:border-box}
+svg.g text{fill:var(--suave)}
+#finCorpo h2{margin:20px 0 8px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--suave)}
+#finCorpo .barra input[type=number]{width:170px;font-family:var(--mono)}

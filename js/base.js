@@ -42,7 +42,10 @@ function kpi(rotulo, valor, falta = 'a informar') {
 }
 function tabela(cab, linhas, vazio = 'Aguardando dados.') {
   if (!linhas.length) return `<div class="vazio">${vazio}</div>`;
-  return `<div class="tb"><table><thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // colunas de valor (R$ ou %): alinhadas à direita, em fonte mono; negativo em vermelho
+  const valor = c => /^\s*-?\s*R\$\s?-?[\d.]+(,\d+)?\s*$|^\s*-?[\d.]+(,\d+)?\s?%\s*$/.test(String(c));
+  const num = cab.map((_, j) => linhas.length && linhas.every(l => l[j] === '' || l[j] == null || valor(l[j])) && linhas.some(l => valor(l[j])));
+  return `<div class="tb"><table><thead><tr>${cab.map((c, j) => `<th${num[j] ? ' class="n"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map((c, j) => `<td${num[j] ? ` class="n${/-/.test(String(c)) ? ' neg' : ''}"` : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 // Formulário em diálogo. campos: [chave, rótulo, tipo, opções]
@@ -90,9 +93,9 @@ function graficoLinha(rotulos, v, nome) {
   const y = n => H - 34 - (n - min) / (max - min) * (H - 72);
   const cada = Math.ceil(v.length / 12);
   let o = `<line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="#e4d9cc"/><text x="${P}" y="18" font-size="12">${nome}</text>`;
-  o += `<polyline fill="none" stroke="#d9531e" stroke-width="2.5" points="${v.map((n, i) => x(i) + ',' + y(n)).join(' ')}"/>`;
+  o += `<polyline fill="none" stroke="#141414" stroke-width="2" points="${v.map((n, i) => x(i) + ',' + y(n)).join(' ')}"/>`;
   v.forEach((n, i) => {
-    o += `<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="${n < 0 ? '#b42318' : '#d9531e'}"><title>${esc(rotulos[i])}: ${fmt(n, 1)}</title></circle>`;
+    o += `<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="${n < 0 ? '#9f1f15' : '#141414'}"><title>${esc(rotulos[i])}: ${fmt(n, 1)}</title></circle>`;
     if (i % cada === 0) o += `<text x="${x(i)}" y="${H - 10}" font-size="11" text-anchor="middle" fill="#6f665d">${esc(rotulos[i])}</text>`;
   });
   return `<svg class="g" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${o}</svg>`;
