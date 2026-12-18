@@ -114,7 +114,7 @@ TELAS.pedidos = el => {
       if (d && d >= ini) o += `<s class="${aberta(i) ? '' : 'ok'}" style="left:${pc(d)}%"></s>`;
     }
     if (p.ag) o += `<u style="left:${pc(p.ag)}%"></u>`;
-    return `<span class="trk">${o}<b class="agora-l" style="left:${pc(h)}%"></b></span>`;
+    return `<span class="trk"><b class="sem-on" style="left:12.5%"></b>${o}<b class="agora-l" style="left:${pc(h)}%"></b></span>`;
   };
   const fala = p => {
     if (!p.ab) return p.entregue ? ['feita', 'Entregue', ''] : ['feita', p.fim ? 'Pronto ' + dBR(p.fim).slice(0, 5) : 'Pronto', ''];
@@ -145,10 +145,9 @@ TELAS.pedidos = el => {
     <div class="barra acao"><input type="search" id="pBusca" placeholder="Buscar cliente, nº do pedido ou medida" value="${esc(Fila.pedBusca)}" aria-label="Buscar">
       <button class="s" onclick="location.hash='comercial'">Análises</button>
       ${prog ? '<button class="b" data-novo>+ Pedido</button>' : ''}</div>
-    ${lista.length ? `<div class="tl"><div class="tl-eixo"><span></span><span class="sem">${semanas}</span><span></span></div>
+    ${lista.length ? `<p class="tl-leg"><i class="b"></i>em produção <i class="b r"></i>passa do dia programado ou combinado <i class="u"></i>dia que o cliente quer <i class="sq"></i>ordem programada <i class="sq ok"></i>ordem pronta. A data "sai" é uma previsão pelo ritmo de cada máquina.</p><div class="tl"><div class="tl-eixo"><span class="cab">Cliente · pedido · total</span><span class="sem">${semanas}</span><span class="cab d">Previsão</span></div>
       ${lista.slice(0, TL.n).map(linha).join('')}</div>
-      ${lista.length > TL.n ? `<div class="barra" style="margin-top:12px"><button class="s" data-mais>Mostrar mais ${lista.length - TL.n}</button></div>` : ''}
-      <p class="nota tl-leg"><i class="b"></i>em produção <i class="b r"></i>passa do dia programado ou combinado <i class="u"></i>dia que o cliente quer. A data "sai" é uma previsão, pelo ritmo de cada máquina.</p>` : '<div class="vazio">Nenhum pedido aqui.</div>'}`;
+      ${lista.length > TL.n ? `<div class="barra" style="margin-top:12px"><button class="s" data-mais>Mostrar mais ${lista.length - TL.n}</button></div>` : ''}` : '<div class="vazio">Nenhum pedido aqui.</div>'}`;
 
   const on = (s, f) => el.querySelectorAll(s).forEach(f);
   on('[data-ped]', x => x.onclick = () => { Fila.ped = x.dataset.ped; Fila.pedBusca = ''; TL.n = 120; render(); });
