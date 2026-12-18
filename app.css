@@ -396,3 +396,28 @@ details.grupo[open]>summary h3 span::after{content:"  −"}
 @media(max-width:600px){.cg:nth-child(even) .cl{visibility:hidden}.gcols{grid-template-columns:1fr}.hl{grid-template-columns:minmax(60px,34%) 1fr auto}}
 .kpis.cinco{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
 .gcols.aninhado{margin:6px 0 0;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.graf h3{margin:10px 0 8px;font-size:14px}.graf h3 small{font-weight:400;color:var(--suave);margin-left:4px}
+/* Analytics v19: duas colunas fixas, números nas barras, svg, rosca e mapa de calor */
+.gcols{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gcols.aninhado{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+@media(max-width:699px){.gcols,.gcols.aninhado{grid-template-columns:1fr}}
+.cols{padding-top:22px}
+.cb b{position:relative}
+.cb b u{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10px;font-style:normal;text-decoration:none;font-weight:600;color:var(--preto);white-space:nowrap;padding-bottom:2px}
+.cb.emp b u{bottom:100%}
+.gsvg{display:block;margin:0 auto;max-width:100%;height:auto}
+.gsvg .vt{font:600 11px Inter,Arial,sans-serif;fill:var(--preto)}
+.gsvg .vt.suave{font-weight:400;fill:var(--suave)}
+.gsvg .vt.forte{font-weight:700}
+.gsvg .eixo{stroke:#cfc7bd;stroke-width:1}
+.gsvg .grade{stroke:#ece6de;stroke-width:1}
+.rosca{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
+.rosca svg{flex:none}
+.rleg{list-style:none;margin:0;padding:0;flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.rleg li{display:grid;grid-template-columns:12px 1fr auto auto;align-items:center;gap:8px}
+.rleg i{width:12px;height:12px;border-radius:3px;display:block}
+.rleg small{color:var(--suave);min-width:46px;text-align:right}
+.calor{display:grid;gap:3px;font-size:11px}
+.calor .ch{text-align:center;color:var(--suave);font-weight:600}
+.calor .cr{color:var(--suave);align-self:center}
+.calor .cc{height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:10px}
+.cols .cb b{min-width:3px}
