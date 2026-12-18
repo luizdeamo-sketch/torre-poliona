@@ -395,3 +395,4 @@ details.grupo[open]>summary h3 span::after{content:"  −"}
 .cols{margin-bottom:22px}
 @media(max-width:600px){.cg:nth-child(even) .cl{visibility:hidden}.gcols{grid-template-columns:1fr}.hl{grid-template-columns:minmax(60px,34%) 1fr auto}}
 .kpis.cinco{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.gcols.aninhado{margin:6px 0 0;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.graf h3{margin:10px 0 8px;font-size:14px}.graf h3 small{font-weight:400;color:var(--suave);margin-left:4px}

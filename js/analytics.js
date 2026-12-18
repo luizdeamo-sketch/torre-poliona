@@ -13,16 +13,16 @@ function gBarras(linhas, f = t1, cor = COR_A) {
   return `<div class="hb">${linhas.map(([r, v, x]) => `<div class="hl" title="${esc(r)}: ${esc(f(v))}"><span class="hr">${esc(r)}</span><span class="hbar"><i style="width:${Math.max(1.5, v / m * 100)}%;background:${cor}"></i></span><span class="hv">${esc(f(v))}${x ? ` <small>${esc(x)}</small>` : ''}</span></div>`).join('')}</div>`;
 }
 // colunas por semana. series: [{nome, cor, v:[...]}]. empilhado: soma na mesma coluna; senão lado a lado.
-function gColunas(rotulos, series, empilhado) {
+function gColunas(rotulos, series, empilhado, f = t1) {
   const tot = i => empilhado ? soma(series, s => s.v[i]) : Math.max(...series.map(s => s.v[i]));
   const m = Math.max(1, ...rotulos.map((_, i) => tot(i)));
   const leg = `<div class="gleg">${series.map(s => `<span><i style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join('')}</div>`;
   const cols = rotulos.map((r, i) => {
-    const dica = `Semana de ${r}: ` + series.map(s => `${s.nome} ${t1(s.v[i])}`).join(' · ') + (i === rotulos.length - 1 ? ' (semana em andamento)' : '');
+    const dica = `Semana de ${r}: ` + series.map(s => `${s.nome} ${f(s.v[i])}`).join(' · ') + (i === rotulos.length - 1 ? ' (semana em andamento)' : '');
     const barras = series.map(s => `<b style="height:${s.v[i] / m * 100}%;background:${s.cor}"></b>`).join('');
     return `<div class="cg ${i === rotulos.length - 1 ? 'parcial' : ''}" title="${esc(dica)}"><div class="cb ${empilhado ? 'emp' : ''}">${barras}</div><span class="cl">${r}</span></div>`;
   }).join('');
-  return `${leg}<div class="cols" role="img" aria-label="${esc(series.map(s => s.nome).join(' e '))} por semana"><span class="gmax">${t1(m)}</span>${cols}</div>`;
+  return `${leg}<div class="cols" role="img" aria-label="${esc(series.map(s => s.nome).join(' e '))} por semana"><span class="gmax">${f(m)}</span>${cols}</div>`;
 }
 const variacao = (a, b) => b > 0 ? `${a >= b ? '▲' : '▼'} ${fmt(Math.abs(a / b - 1) * 100)}% no período anterior` : '';
 
@@ -62,6 +62,21 @@ TELAS.analytics = el => {
     .map(([r, a, b]) => [r, prazos.filter(d => d >= a && d <= b).length, prazos.length ? fmt(prazos.filter(d => d >= a && d <= b).length / prazos.length * 100) + '%' : '']);
   const med = mediana(prazos);
 
+  // atraso: dia em que ficou pronta contra o dia programado no cartão do Trello
+  const comData = feitas.filter(i => i.data && i.feitoPor);   // só as que a fábrica deu baixa na Torre: nas importadas do Trello a data prometida foi sobrescrita pela de término
+  const dif = i => dias(i.data, i.dataFim);
+  const noPrazo = comData.filter(i => dif(i) <= 0), tarde = comData.filter(i => dif(i) > 0);
+  const pctPrazo = comData.length ? noPrazo.length / comData.length * 100 : null;
+  const faixasAtraso = [['No dia ou antes', -1e9, 0], ['1 a 2 dias', 1, 2], ['3 a 7 dias', 3, 7], ['8 a 14 dias', 8, 14], ['Mais de 14 dias', 15, 1e9]]
+    .map(([r, a, b]) => { const n = comData.filter(i => dif(i) >= a && dif(i) <= b).length; return [r, n, comData.length ? fmt(n / comData.length * 100) + '%' : '']; });
+  const atrasoPorSem = semanas.map(s => naSemana(tarde, 'dataFim', s).length);
+  const maqPrazo = MAQS.map(m => { const l = comData.filter(i => i.maquina === m), ok = l.filter(i => dif(i) <= 0).length; return [m + ' mm', l.length ? ok / l.length * 100 : 0, `${ok} de ${l.length}`]; });
+  const emAtraso = todos.filter(atrasada), kgAtraso = soma(emAtraso, i => kgProg(i) || 0);
+  const atrCli = {}; for (const i of emAtraso) { const c = i.cliente || 'sem cliente'; (atrCli[c] ||= { kg: 0, n: 0, dias: 0 }); atrCli[c].kg += kgProg(i) || 0; atrCli[c].n++; atrCli[c].dias = Math.max(atrCli[c].dias, dias(i.data, h)); }
+  const rankAtraso = Object.entries(atrCli).sort((a, b) => b[1].dias - a[1].dias || b[1].kg - a[1].kg).slice(0, 8);
+  const idadeAberta = [['1 a 2 dias', 1, 2], ['3 a 7 dias', 3, 7], ['8 a 14 dias', 8, 14], ['Mais de 14 dias', 15, 1e9]].map(([r, a, b]) => { const l = emAtraso.filter(i => dias(i.data, h) >= a && dias(i.data, h) <= b); return [r, l.length, t1(soma(l, i => kgProg(i) || 0))]; });
+  const mediaAtraso = tarde.length ? soma(tarde, dif) / tarde.length : 0;
+
   // o que mais sai
   const larg = {}; for (const i of ped) { const k = i.largura ? fmt(i.largura, 1) + ' m' : 'sem largura'; larg[k] = (larg[k] || 0) + (kgProg(i) || 0); }
   const pag = {}; for (const i of ped) { const k = i.etiqueta || 'Sem etiqueta'; pag[k] = (pag[k] || 0) + (kgProg(i) || 0); }
@@ -74,7 +89,7 @@ TELAS.analytics = el => {
     <div class="barra"><span class="nota">Período:</span>${[[30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].map(([n, t]) => `<button class="${Es.dias === n ? 'b' : 's'}" data-es="${n}">${t}</button>`).join('')}<span class="nota">${dBR(de)} a ${dBR(h)}</span></div>
     <div class="kpis cinco">
       ${kpi('Produzido', t1(kgFeito), 'nada')}${kpi('Pedidos recebidos', fmt(nPed(ped)), 'nenhum')}${kpi('Clientes com pedido', fmt(nClientes), 'nenhum')}
-      ${kpi('Prazo típico', med == null ? null : fmt(med) + ' dias', 'sem dados')}${kpi('Fila aberta hoje', t1(kgAberto), 'vazia')}
+      ${kpi('Prazo típico', med == null ? null : fmt(med) + ' dias', 'sem dados')}${kpi('Prontas no dia ou antes', pctPrazo == null ? null : fmt(pctPrazo) + '%', 'a medir')}${kpi('Fila aberta hoje', t1(kgAberto), 'vazia')}
     </div>
     <p class="nota">${comparavel ? [variacao(kgFeito, soma(feitasAnt, kgReal)) && 'Produção: ' + variacao(kgFeito, soma(feitasAnt, kgReal)), variacao(nPed(ped), nPed(pedAnt)) && 'Pedidos: ' + variacao(nPed(ped), nPed(pedAnt))].filter(Boolean).join(' · ') : `Os dados do Trello começam em ${dBR(primeiro)}; por isso ainda não dá para comparar com o período anterior.`}</p>
 
@@ -91,6 +106,17 @@ TELAS.analytics = el => {
     </section>
     <section class="graf"><h2>Quanto tempo leva <small>do pedido até ficar pronto</small></h2>
       ${prazos.length ? sem(`Em metade dos pedidos, a lona ficou pronta em até ${fmt(med)} dias corridos (${prazos.length} ordens prontas no período).`, gBarras(faixas, v => fmt(v) + ' ordens', COR_B)) : '<div class="vazio">Nenhuma ordem pronta neste período.</div>'}
+    </section>
+    <section class="graf cheia"><h2>Atraso de entrega <small>dia em que ficou pronta contra o dia programado no cartão</small></h2>
+      ${comData.length ? sem(`${fmt(pctPrazo)}% das ordens com baixa na Torre ficaram prontas no dia programado ou antes. ${tarde.length} ficaram prontas depois, com atraso médio de ${fmt(mediaAtraso, 1)} dias. Hoje há ${emAtraso.length} ordens vencidas e ainda abertas (${t1(kgAtraso)}).`, '') : sem(`Hoje há ${emAtraso.length} ordens vencidas e ainda abertas (${t1(kgAtraso)}).`, '<div class="caixa">O atraso das ordens que já saíram ainda não pode ser medido. Na importação do Trello, a data de término foi gravada igual à data do cartão, então a promessa original se perdeu. A medição começa sozinha com as ordens que a fábrica der como prontas aqui na Torre.</div>')}
+      <div class="gcols aninhado">
+        ${comData.length ? `<div><h3>Ordens prontas com atraso, por semana</h3>${gColunas(rotulos, [{ nome: 'Ordens prontas com atraso', cor: COR_A, v: atrasoPorSem }], false, v => fmt(v) + ' ordens')}</div>
+        <div><h3>Quanto atrasaram</h3>${gBarras(faixasAtraso, v => fmt(v) + ' ordens', COR_B)}
+          <h3>Prontas no dia ou antes, por máquina</h3>${gBarras(maqPrazo, v => fmt(v) + '%', COR_B)}</div>` : ''}
+        <div><h3>Vencidas e abertas, há quanto tempo</h3>${emAtraso.length ? gBarras(idadeAberta, v => fmt(v) + ' ordens', COR_B) : '<div class="vazio">Nenhuma ordem vencida. 🎉</div>'}</div>
+        <div><h3>Vencidas e ainda abertas, por cliente <small>dias de atraso da mais antiga</small></h3>${rankAtraso.length ? gBarras(rankAtraso.map(([c, x]) => [c, x.dias, `${x.n} ord. · ${t1(x.kg)}`]), v => fmt(v) + ' dias') : '<div class="vazio">Nenhuma ordem vencida. 🎉</div>'}</div>
+      </div>
+      <p class="nota">Vencida é a ordem aberta cujo dia programado já passou. Se alguém muda a data da ordem, a idade do atraso recomeça. Pedidos agendados pelo cliente não entram como atraso.</p>
     </section>
     <section class="graf"><h2>Largura da lona <small>kg pedidos</small></h2>
       ${sem('Qual largura mais sai, para planejar bobina e matéria-prima.', gBarras(Object.entries(larg).sort((a, b) => b[1] - a[1]).slice(0, 8)))}
