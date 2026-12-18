@@ -126,7 +126,7 @@ async function entrar() {
   if (error) return telaLogin(false, 'Não consegui conectar. Tente de novo.');
   if (!data) { await sb.auth.signOut({ scope: 'local' }); return telaLogin(false, 'Este login não tem acesso à Torre da Poliona. Peça o acesso ao gestor.'); }
   try { await carregar(); } catch (e) { return telaLogin(false, 'Não consegui carregar os dados. Tente de novo.'); }
-  EU = data;
+  EU = { ...data, email: session.user.email };
   if (EU.perfil === 'financeiro' && Fin.aba === 'comercial') Fin.aba = 'fluxo';
   document.body.classList.remove('fora');
   render();

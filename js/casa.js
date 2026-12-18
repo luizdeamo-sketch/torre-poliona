@@ -1,6 +1,13 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-12';
-const NOVIDADES = { '20261217-12': ['Minha máquina: botão +1 bobina. Um toque a cada bobina que sai, a tela conta quantas já foram, com Desfazer para o toque errado.'] };
+const VERSAO = '20261217-13';
+// cada versão guarda as suas novidades; quem pulou versões vê todas as que perdeu
+const NOVIDADES = {
+  '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'],
+  '20261217-10': ['Novo botão Chegou menos material (na Fábrica): informe o que tem e o que vai chegar, e a Torre decide o que roda e o que espera, com a lista de clientes para avisar.', 'A máquina parou agora tem Desfazer.'],
+  '20261217-11': ['A Fábrica mostra dois números por máquina: o que ela roda hoje, com a resina que tem, e o que aguenta no papel. Se a folga for grande, diz quando a fila acabaria com resina de sobra.'],
+  '20261217-12': ['Minha máquina: botão +1 bobina. Um toque a cada bobina que sai, a tela conta quantas já foram, com Desfazer para o toque errado.'],
+  '20261217-13': ['Sugestões e o balão 💬 ficaram mais completos: dá para falar em vez de escrever, colar um print e escolher o tipo. A resposta aparece na tela de onde você mandou, com Ficou bom / Ainda não ficou.', 'O balão se oferece sozinho quando algo trava, mas no máximo uma vez a cada 15 minutos.']
+};
 
 TELAS.apresentacao = el => {
   el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>
@@ -151,41 +158,146 @@ TELAS.dados = el => {
     </div></div>${ultimaImportacao}`;
 };
 
-// ---------- Sugestões e balão ----------
-function novaSugestao(contexto = '') {
+// ---------- Sugestões e balão (padrão dos sistemas do Luiz) ----------
+const TIPOS_SUG = ['Ideia de melhoria', 'Algo não funciona', 'Dúvida', 'Urgente: impede o uso'];
+const STATUS_SUG = { nova: 'Nova', em_analise: 'Em análise', aprovada: 'Aprovada', em_execucao: 'Em execução', concluida: 'Concluída', rejeitada: 'Rejeitada', depois: 'Fica para depois' };
+const EMAILS_LUIZ = ['luizdeamo@gmail.com', 'luiz.amo@capacitycase.com.br'];
+// o que a pessoa fez nos últimos instantes: só rota e nome do botão, nunca o que foi digitado
+const ultimosEventos = [];
+const anotar = (tipo, valor) => { ultimosEventos.push({ t: new Date().toISOString().slice(11, 19), tipo, valor: String(valor || '').replace(/\s+/g, ' ').slice(0, 40) }); if (ultimosEventos.length > 20) ultimosEventos.shift(); };
+window.addEventListener('hashchange', () => anotar('tela', location.hash.slice(1)));
+const minhasRespostasNovas = () => EU ? DB.sugestoes.filter(s => s.user_id === EU.user_id && s.retorno && !s.visto_em) : [];
+const respostasNovas = () => minhasRespostasNovas().length;
+
+function novaSugestao(pergunta = '', motivo = 'menu') {
   if (!EU) return;
-  formulario('O que podemos melhorar?', [['tipo', 'Tipo', 'select', ['Sugestão', 'Dúvida', 'Urgente: impede o uso']], ['texto', 'Conte com as suas palavras']],
-    {}, o => {
-      if (!o.texto) { toast('Escreva a sugestão.'); return false; }
-      sb.from('poli_sugestoes').insert({ autor: EU.nome, tipo: o.tipo, texto: o.texto, tela: location.hash.slice(1) }).select().single()
-        .then(({ data, error }) => {
-          if (error) return toast('Não consegui enviar. Tente de novo.');
-          DB.sugestoes.push({ ...data, data: data.criado_em.slice(0, 10) }); toast('Recebido, obrigado!'); render();
-        });
-    }, contexto ? `<p>${esc(contexto)}</p>` : '<p class="nota">Sai versão nova toda segunda-feira. Se algo impede você de usar o sistema, escolha "Urgente": resolvemos em até 48 horas.</p>');
+  const d = $('#dlg'), est = { audio: null, prints: [], mr: null, rec: null, gravando: false };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  d.innerHTML = `<div class="folha"><h1>Conta pra gente</h1>
+    ${pergunta ? `<p>${esc(pergunta)}</p>` : '<p class="nota">Sai versão nova toda segunda-feira. Se algo impede você de usar o sistema, escolha "Urgente: impede o uso": resolvemos em até 48 horas.</p>'}
+    <div class="form">
+      <label class="c full">Tipo<select id="sgTipo">${TIPOS_SUG.map(x => `<option>${x}</option>`).join('')}</select></label>
+      <label class="c full">O que você quer contar?<textarea id="sgTexto" rows="4" placeholder="Escreva, ou aperte Falar e conte com as suas palavras"></textarea></label>
+    </div>
+    <div class="barra"><button type="button" class="s" id="sgVoz">🎤 Falar</button><label class="s anexo">📸 Anexar print<input type="file" id="sgPrint" accept="image/*" hidden></label><span class="nota" id="sgInfo">Também dá para colar um print com Ctrl+V.</span></div>
+    <div class="rod"><button class="s" data-fechar>Cancelar</button><button class="b" id="sgEnviar">Enviar</button></div></div>`;
+  const ta = d.querySelector('#sgTexto'), info = d.querySelector('#sgInfo'), voz = d.querySelector('#sgVoz');
+  const atualiza = () => info.textContent = [est.gravando ? 'Gravando... aperte de novo para parar.' : '', est.audio ? 'Áudio gravado.' : '', est.prints.length ? `${est.prints.length} print anexado.` : ''].filter(Boolean).join(' ') || 'Também dá para colar um print com Ctrl+V.';
+  const parar = () => { est.gravando = false; voz.textContent = '🎤 Falar'; try { est.rec?.stop(); } catch (_) { } try { if (est.mr?.state === 'recording') est.mr.stop(); } catch (_) { } atualiza(); };
+  voz.onclick = async () => {
+    if (est.gravando) return parar();
+    if (!navigator.mediaDevices?.getUserMedia) return toast('Este navegador não deixa gravar voz. Escreva o texto.');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true }), partes = [];
+      est.mr = new MediaRecorder(stream);
+      est.mr.ondataavailable = e => e.data.size && partes.push(e.data);
+      est.mr.onstop = () => { est.audio = partes.length ? new Blob(partes, { type: est.mr.mimeType || 'audio/webm' }) : null; stream.getTracks().forEach(t => t.stop()); atualiza(); };
+      est.mr.start();
+      if (SR) {
+        est.rec = new SR(); est.rec.lang = 'pt-BR'; est.rec.continuous = true; est.rec.interimResults = false;
+        est.rec.onresult = ev => { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + ev.results[i][0].transcript.trim(); };
+        est.rec.onerror = () => { };
+        est.rec.start();
+      }
+      est.gravando = true; voz.textContent = '⏹ Parar'; atualiza();
+    } catch (_) { toast('Não consegui usar o microfone. Escreva o texto.'); }
+  };
+  const addPrint = f => { if (f && /^image\//.test(f.type) && est.prints.length < 3) { est.prints.push(f); atualiza(); } };
+  d.querySelector('#sgPrint').onchange = e => { addPrint(e.target.files[0]); e.target.value = ''; };
+  d.onpaste = e => { for (const it of e.clipboardData?.items || []) if (it.type.startsWith('image/')) addPrint(it.getAsFile()); };
+  d.querySelector('[data-fechar]').onclick = () => { parar(); d.close(); };
+  d.addEventListener('close', () => { parar(); d.onpaste = null; }, { once: true });
+  d.querySelector('#sgEnviar').onclick = async ev => {
+    const texto = ta.value.trim();
+    if (!texto && !est.audio && !est.prints.length) return toast('Escreva ou grave o que você quer contar.');
+    parar(); ev.target.disabled = true;
+    try {
+      const base = `${EU.user_id}/${Date.now()}`, anexos = [];
+      let audio_path = null;
+      if (est.audio) { audio_path = `${base}-voz.${/mp4/.test(est.audio.type) ? 'm4a' : 'webm'}`; const r = await sb.storage.from('poli-sugestoes').upload(audio_path, est.audio, { contentType: est.audio.type }); if (r.error) throw r.error; }
+      for (const [n, f] of est.prints.entries()) { const p = `${base}-print${n + 1}.${f.type.split('/')[1] || 'png'}`; const r = await sb.storage.from('poli-sugestoes').upload(p, f, { contentType: f.type }); if (r.error) throw r.error; anexos.push(p); }
+      const contexto = { via: motivo === 'menu' ? 'balao' : 'automatico', motivo, pergunta, rota: location.hash.slice(1), largura: innerWidth, ultimos: ultimosEventos.slice() };
+      const { data, error } = await sb.from('poli_sugestoes').insert({ autor: EU.nome, tipo: d.querySelector('#sgTipo').value, texto: texto || '(só áudio ou print)', tela: location.hash.slice(1), origem: est.audio ? 'voz' : 'texto', contexto, anexos, audio_path }).select().single();
+      if (error) throw error;
+      DB.sugestoes.push({ ...data, data: data.criado_em.slice(0, 10) });
+      d.close(); toast('Anotado! 🙌'); render();
+    } catch (e) { console.error(e); ev.target.disabled = false; toast('Não consegui enviar. Tente de novo.'); }
+  };
+  d.showModal();
+  anotar('balao', motivo);
 }
 function responder(id) {
   const s = DB.sugestoes.find(x => x.id === id);
-  formulario('Retorno para quem sugeriu', [['status', 'Situação', 'select', ['recebida', 'em análise', 'vai entrar na segunda', 'feita', 'não vai entrar']], ['retorno', 'Resposta']], s, o => {
-    sb.from('poli_sugestoes').update(o).eq('id', id).then(({ error }) => {
+  formulario('Retorno para quem sugeriu', [['status', 'Situação', 'select', Object.entries(STATUS_SUG)], ['retorno', 'Resposta (a pessoa vê na tela de onde mandou)']], s, o => {
+    sb.from('poli_sugestoes').update({ status: o.status, retorno: o.retorno }).eq('id', id).then(({ error }) => {
       if (error) return toast('Não consegui gravar o retorno.');
-      Object.assign(s, o); render();
+      Object.assign(s, o, o.retorno !== s.retorno ? { visto_em: null, avaliacao: null } : {}); render();
     });
   });
 }
+async function avaliarSugestao(id, aval) {
+  const { error } = await sb.rpc('poli_sugestao_avaliar', { p_id: id, p_avaliacao: aval });
+  if (error) return toast('Não consegui registrar. Tente de novo.');
+  const s = DB.sugestoes.find(x => x.id === id);
+  if (s) { s.visto_em = new Date().toISOString(); if (aval) s.avaliacao = aval; }
+  toast(aval === 'ficou_bom' ? 'Que bom! Obrigado.' : aval ? 'Anotado, vamos olhar de novo.' : 'Ok.'); render();
+}
+async function abrirAnexo(caminho) {
+  const { data, error } = await sb.storage.from('poli-sugestoes').createSignedUrl(caminho, 120);
+  if (error) return toast('Não consegui abrir o anexo.');
+  window.open(data.signedUrl, '_blank', 'noopener');
+}
+// a resposta aparece na tela de onde a sugestão saiu
+function retornoNaTela(rota) {
+  if (!EU || rota === 'sugestoes') return;
+  const l = minhasRespostasNovas().filter(s => s.tela === rota);
+  if (!l.length) return;
+  const el = document.createElement('div');
+  el.className = 'retorno';
+  el.innerHTML = l.map(s => `<div><b>Resposta à sua sugestão:</b> “${esc(s.texto.slice(0, 90))}${s.texto.length > 90 ? '…' : ''}” <span class="est feita">${esc(STATUS_SUG[s.status] || s.status)}</span><br>${esc(s.retorno)}<div class="barra"><button class="b" data-av="${s.id}|ficou_bom">Ficou bom</button><button class="s" data-av="${s.id}|ainda_nao">Ainda não ficou</button><button class="x" data-av="${s.id}|">Ok, vi</button></div></div>`).join('');
+  el.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { const [id, a] = b.dataset.av.split('|'); avaliarSugestao(id, a || null); });
+  $('#tela').prepend(el);
+}
 TELAS.sugestoes = el => {
+  const gestor = EU.perfil === 'gestor';
   el.innerHTML = `<div class="barra"><button class="b" onclick="novaSugestao()">+ Nova sugestão</button></div>
     <div class="caixa">Sugestões de segunda a quarta, reunião na quinta, versão nova toda segunda-feira. O que é urgente (impede usar o sistema) é resolvido em até 48 horas. Cada sugestão só aparece para quem escreveu e para o gestor.</div>
-    <h2>Sugestões</h2>${tabela(['Data', 'Quem', 'Tipo', 'Sugestão', 'Situação', 'Retorno', ''], [...DB.sugestoes].reverse().map(s => [dBR(s.data), esc(s.autor || '—'), esc(s.tipo), `<span style="white-space:normal;display:block;min-width:220px">${esc(s.texto)}</span>`, esc(s.status), esc(s.retorno || '—'), EU.perfil === 'gestor' ? `<button class="x" onclick="responder('${s.id}')">responder</button>` : '']), 'Nenhuma sugestão ainda.')}`;
+    <h2>Sugestões</h2>${tabela(['Data', 'Quem', 'Tipo', 'Sugestão', 'Situação', 'Retorno', ''], [...DB.sugestoes].reverse().map(s => {
+      const anexos = [...(s.audio_path ? [['🎤 ouvir', s.audio_path]] : []), ...(s.anexos || []).map((p, n) => [`📸 print ${n + 1}`, p])].map(([t, p]) => `<button class="x" onclick="abrirAnexo('${esc(p)}')">${t}</button>`).join(' ');
+      const meu = s.user_id === EU.user_id && s.retorno && !s.avaliacao;
+      return [dBR(s.data), esc(s.autor || '—'), esc(s.tipo), `<span style="white-space:normal;display:block;min-width:220px">${esc(s.texto)}${anexos ? '<br>' + anexos : ''}</span>`, esc(STATUS_SUG[s.status] || s.status),
+        `<span style="white-space:normal;display:block;min-width:180px">${esc(s.retorno || '—')}${s.avaliacao ? `<br><small>${s.avaliacao === 'ficou_bom' ? 'Ficou bom' : 'Ainda não ficou'}</small>` : ''}</span>`,
+        (gestor ? `<button class="x" onclick="responder('${s.id}')">responder</button>` : '') + (meu ? `<button class="x" onclick="avaliarSugestao('${s.id}','ficou_bom')">Ficou bom</button><button class="x" onclick="avaliarSugestao('${s.id}','ainda_nao')">Ainda não</button>` : '')];
+    }), 'Nenhuma sugestão ainda.')}`;
 };
 $('#balao').onclick = () => novaSugestao();
-// abre sozinho quando a pessoa parece travada: três cliques seguidos no mesmo botão
-let cliques = { alvo: null, n: 0, t: 0, avisou: false };
+// o balão se oferece sozinho, no máximo uma vez a cada 15 min, nunca para o Luiz nem com diálogo aberto
+function balaoAuto(motivo, pergunta) {
+  if (!EU || $('#dlg').open || EMAILS_LUIZ.includes((EU.email || '').toLowerCase())) return;
+  const ult = +localStorage.getItem(CHAVE + '-balao') || 0;
+  if (Date.now() - ult < 15 * 60e3) return;
+  localStorage.setItem(CHAVE + '-balao', Date.now());
+  setTimeout(() => { if (!$('#dlg').open) novaSugestao(pergunta, motivo); }, 400);
+}
+let cliques = { alvo: null, n: 0, t: 0 };
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.id === 'balao' || cliques.avisou || $('#dlg').open) return;
+  const b = e.target.closest('button'); if (!b || b.id === 'balao') return;
+  if (b.closest('.desfazer')) { balaoAuto('desfez', 'Você desfez o que tinha feito. Faltou alguma coisa, ou o botão confundiu?'); return; }
+  anotar('clique', b.textContent);
+  if ($('#dlg').open) return;
   const chave = b.textContent + location.hash, agora = Date.now();
-  cliques = chave === cliques.alvo && agora - cliques.t < 2500 ? { ...cliques, n: cliques.n + 1, t: agora } : { alvo: chave, n: 1, t: agora, avisou: false };
-  if (cliques.n >= 4 && !/dia/.test(b.textContent)) { cliques.avisou = true; setTimeout(() => { if (!$('#dlg').open) novaSugestao('Parece que alguma coisa travou. Conta para a gente o que você queria fazer?'); }, 400); }
+  cliques = chave === cliques.alvo && agora - cliques.t < 1000 ? { ...cliques, n: cliques.n + 1, t: agora } : { alvo: chave, n: 1, t: agora };
+  if (cliques.n >= 3 && !/\+1 bobina|dia/.test(b.textContent)) balaoAuto('travou', 'Parece que alguma coisa travou. Conta pra gente o que você queria fazer?');
+});
+// o sistema recusou algo (aviso de erro ou de "preencha")
+const toastBase = toast;
+window.toast = msg => { toastBase(msg); if (/^(Não consegui|Informe|Escreva|Preencha|O seu perfil)/.test(String(msg))) { anotar('aviso', msg); balaoAuto('recusa', 'O sistema recusou ou não deixou fazer algo. Isso atrapalhou? Conta pra gente.'); } };
+// foi de A para B e voltou para A em menos de 30 s
+let rotas = [];
+window.addEventListener('hashchange', () => {
+  const r = location.hash.slice(1), agora = Date.now();
+  rotas = [...rotas, { r, t: agora }].filter(x => agora - x.t < 30e3).slice(-3);
+  if (rotas.length === 3 && rotas[0].r === rotas[2].r && rotas[0].r !== rotas[1].r) balaoAuto('voltou', 'Você foi e voltou de tela. Não achou o que procurava?');
 });
 
 // ---------- Versão nova: confere e avisa, nunca recarrega sozinho ----------
@@ -203,9 +315,11 @@ verificarVersao();
 (() => {
   const vista = localStorage.getItem(CHAVE + '-versao');
   localStorage.setItem(CHAVE + '-versao', VERSAO);
-  if (vista && vista !== VERSAO && NOVIDADES[VERSAO]) {
+  const chaves = Object.keys(NOVIDADES), ate = chaves.indexOf(VERSAO), de = chaves.indexOf(vista);
+  const novas = vista && vista !== VERSAO && ate >= 0 ? chaves.slice(de >= 0 ? de + 1 : ate, ate + 1) : [];
+  if (novas.length) {
     const d = $('#dlg');
-    d.innerHTML = `<form method="dialog"><h1>Novidades</h1><ul>${NOVIDADES[VERSAO].map(x => `<li>${x}</li>`).join('')}</ul><div class="rod"><button class="b">Entendi</button></div></form>`;
+    d.innerHTML = `<form method="dialog"><h1>Novidades</h1><ul>${novas.flatMap(k => NOVIDADES[k]).map(x => `<li>${x}</li>`).join('')}</ul><div class="rod"><button class="b">Entendi</button></div></form>`;
     d.showModal();
   }
 })();

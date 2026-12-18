@@ -343,3 +343,11 @@ details.grupo[open]>summary h3 span::after{content:"  −"}
 
 .placa .dupla{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem;opacity:.9}
 .placa .dupla b{font-weight:700}
+
+.retorno{background:#e8f1fb;border:1px solid #b9d3ef;border-radius:14px;padding:12px 16px;margin:0 0 14px}
+.retorno .barra{margin:8px 0 0}
+.cont{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#d9531e;color:#fff;font-style:normal;font-size:12px;font-weight:700;text-align:center}
+.anexo{display:inline-flex;align-items:center;cursor:pointer}
+#dlg textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid #cfc7bd}
+.anexo{background:#fff;color:var(--preto);border:1px solid var(--linha);border-radius:12px;min-height:46px;padding:0 16px;font:600 14px Inter,Arial,sans-serif}
+.anexo:hover{border-color:var(--preto)}
