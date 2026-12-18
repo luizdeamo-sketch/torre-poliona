@@ -100,7 +100,7 @@ async function quemApagou() {
   d.showModal();
   const { data, error } = await sb.from('poli_historico').select('em,nome,mudou').eq('acao', 'apagou').order('em', { ascending: false }).limit(50);
   if (error) { d.querySelector('.vazio').textContent = error.message; return; }
-  d.innerHTML = `<form method="dialog"><h1>Ordens apagadas</h1><p class="nota">As últimas 50. O histórico começou em 18/12/2026.</p>${tabela(['Quando', 'Quem apagou', 'Cliente', 'Pedido', 'Produto'], data.map(r => [quando(r.em), esc(r.nome), esc(r.mudou.cliente || '—'), esc(r.mudou.pedido || '—'), esc(String(r.mudou.produto || '').replace('Lona ', ''))]), 'Nenhuma ordem foi apagada desde que o histórico começou.')}<div class="rod"><button class="b">Fechar</button></div></form>`;
+  d.innerHTML = `<form method="dialog"><h1>Ordens apagadas</h1><p class="nota">As últimas 50. O histórico começou em 18/12/2026 e ninguém, nem o gestor, consegue editar ou apagar estes registros.</p>${tabela(['Quando', 'Quem apagou', 'Cliente', 'Pedido', 'Produto'], data.map(r => [quando(r.em), esc(r.nome), esc(r.mudou.cliente || '—'), esc(r.mudou.pedido || '—'), esc(String(r.mudou.produto || '').replace('Lona ', ''))]), 'Nenhuma ordem foi apagada desde que o histórico começou.')}<div class="rod"><button class="b">Fechar</button></div></form>`;
 }
 
 TELAS.pedidos = el => {

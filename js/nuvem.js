@@ -162,9 +162,17 @@ function telaLogin(primeiro = false, aviso = '', v = {}) {
     } catch (e) { telaLogin(primeiro, 'Sem conexão. Tente de novo.', { email, codigo }); }
   };
 }
+// link de convite: #convite=e-mail~código (o trecho depois do # nunca vai para o servidor; é apagado do endereço ao abrir)
+function conviteDoLink() {
+  const m = location.hash.match(/^#convite=([^~]+)~([A-Za-z0-9]+)$/);
+  if (!m) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  try { return { email: decodeURIComponent(m[1]), codigo: m[2].toUpperCase() }; } catch (_) { return null; }
+}
 async function entrar() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return telaLogin();
+  const cv = conviteDoLink();
+  if (!session) return cv ? telaLogin(true, '', cv) : telaLogin();
   const { data, error } = await sb.from('poli_membros').select('nome,perfil,user_id,telas,bloqueado_ate').eq('user_id', session.user.id).eq('ativo', true).maybeSingle();
   if (error) return telaLogin(false, 'Não consegui conectar. Tente de novo.');
   if (!data) { await sb.auth.signOut({ scope: 'local' }); return telaLogin(false, 'Este login não tem acesso à Torre da Poliona. Peça o acesso ao gestor.'); }
@@ -191,9 +199,10 @@ async function convidar() {
 async function gerarCodigo(email, nome, perfil) {
   const { data, error } = await sb.rpc('poli_convidar', { p_email: email, p_nome: nome, p_perfil: perfil });
   if (error) return toast(error.message);
-  const msg = `Oi ${nome}! Seu acesso à Torre de Controle - Poliona:\n${location.origin + location.pathname}\nClique em "É o meu primeiro acesso", use o e-mail ${email}, o código ${data} e crie a sua senha. O código vale 7 dias.`;
+  const link = location.origin + location.pathname + '#convite=' + encodeURIComponent(email) + '~' + data;
+  const msg = `Oi ${nome}! Seu acesso à Torre de Controle - Poliona:\n${link}\nÉ só abrir o link, criar a sua senha (8 caracteres ou mais) e entrar. Se pedir o código, é ${data}. O código vale 7 dias.`;
   const d = $('#dlg');
-  d.innerHTML = `<form method="dialog"><h1>Mande esta mensagem para ${esc(nome)}</h1><textarea rows="7" style="width:100%" readonly>${esc(msg)}</textarea><p class="nota">O código aparece só agora. Se perder, gere outro na lista de pessoas.</p><div class="rod"><button class="b">Fechar</button></div></form>`;
+  d.innerHTML = `<form method="dialog"><h1>Mande esta mensagem para ${esc(nome)}</h1><textarea rows="7" style="width:100%" readonly>${esc(msg)}</textarea><p class="nota">O link já leva o e-mail e o código. Ele aparece só agora: se perder, gere outro na lista de pessoas.</p><div class="rod"><button class="b">Fechar</button></div></form>`;
   d.showModal();
   render();
 }
