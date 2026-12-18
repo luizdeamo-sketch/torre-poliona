@@ -133,33 +133,33 @@ async function atualizarDaNuvem() {
 setInterval(atualizarDaNuvem, 12e3);
 document.addEventListener('visibilitychange', atualizarDaNuvem);
 
-function telaLogin(primeiro = false, aviso = '') {
+function telaLogin(primeiro = false, aviso = '', v = {}) {
   document.body.classList.add('fora');
   $('#tela').innerHTML = `<form class="login" id="fLogin">
     <div class="marca"><b>p<i class="ilhos"></i>liona</b><span>Torre de Controle - Poliona</span></div>
-    <h1>${primeiro ? 'Primeiro acesso ou senha nova' : 'Entrar'}</h1>
+    <div class="modos"><button type="button" class="${primeiro ? '' : 'on'}" data-modo="0">Já tenho senha</button><button type="button" class="${primeiro ? 'on' : ''}" data-modo="1">Primeiro acesso</button></div>
     ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}
-    <label class="c">E-mail<input name="email" type="email" required autocomplete="username"></label>
-    ${primeiro ? '<label class="c">Código de acesso que o gestor te passou<input name="codigo" required autocomplete="off"></label>' : ''}
+    <label class="c">E-mail<input name="email" type="email" required autocomplete="username" value="${esc(v.email || '')}"></label>
+    ${primeiro ? `<label class="c">Código de acesso que o gestor te passou<input name="codigo" required autocomplete="off" autocapitalize="characters" value="${esc(v.codigo || '')}"></label>` : ''}
     <label class="c">${primeiro ? 'Crie a sua senha (8 caracteres ou mais)' : 'Senha'}<input name="senha" type="password" required ${primeiro ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}></label>
     <button class="b">${primeiro ? 'Criar senha e entrar' : 'Entrar'}</button>
-    <button type="button" class="x" id="troca">${primeiro ? 'Já tenho senha' : 'É o meu primeiro acesso ou esqueci a senha'}</button>
+    <p class="nota">${primeiro ? 'O código vem na mensagem do gestor e vale 7 dias.' : 'Esqueceu a senha? Peça ao gestor um código novo e use Primeiro acesso.'}</p>
   </form>`;
-  $('#troca').onclick = () => telaLogin(!primeiro);
+  $('#fLogin').querySelectorAll('.modos button').forEach(b => b.onclick = () => telaLogin(b.dataset.modo === '1', '', { email: $('#fLogin').email.value }));
   $('#fLogin').onsubmit = async ev => {
     ev.preventDefault();
-    const f = ev.target, email = f.email.value.trim().toLowerCase(), senha = f.senha.value;
+    const f = ev.target, email = f.email.value.trim().toLowerCase(), senha = f.senha.value, codigo = f.codigo ? f.codigo.value : '';
     f.querySelector('.b').disabled = true;
     try {
       if (primeiro) {
-        const r = await fetch(SB_URL + '/functions/v1/poli-primeiro-acesso', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY }, body: JSON.stringify({ email, senha, codigo: f.codigo.value }) });
+        const r = await fetch(SB_URL + '/functions/v1/poli-primeiro-acesso', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY }, body: JSON.stringify({ email, senha, codigo }) });
         const j = await r.json();
-        if (!r.ok) return telaLogin(true, j.erro || 'Não consegui criar o acesso.');
+        if (!r.ok) return telaLogin(true, j.erro || 'Não consegui criar o acesso.', { email, codigo });
       }
       const { error } = await sb.auth.signInWithPassword({ email, password: senha });
-      if (error) return telaLogin(false, 'E-mail ou senha não conferem.');
+      if (error) return telaLogin(false, 'E-mail ou senha não conferem.', { email });
       entrar();
-    } catch (e) { telaLogin(primeiro, 'Sem conexão. Tente de novo.'); }
+    } catch (e) { telaLogin(primeiro, 'Sem conexão. Tente de novo.', { email, codigo }); }
   };
 }
 async function entrar() {

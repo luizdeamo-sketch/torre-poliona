@@ -665,3 +665,25 @@ svg.g text{fill:var(--suave)}
 .cartao h2{margin:0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--suave)}
 @media(max-width:700px){.barras div{grid-template-columns:90px minmax(0,1fr) 28px}.nums>div{border-right:0;border-bottom:1px solid var(--linha)}}
 .nums>div:last-child b{font-size:14px;line-height:24px}
+
+/* ============ v32: entrada e Apresentação para quem vinha do Trello ============ */
+.login .modos{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--linha);border-radius:var(--r);overflow:hidden;background:#fff}
+.login .modos button{min-height:44px;border:0;background:transparent;font:inherit;font-weight:500;color:var(--suave);cursor:pointer}
+.login .modos button.on{background:var(--preto);color:#fff}
+.login input{min-height:44px;font-size:16px}
+.login .b{min-height:44px;font-size:15px}
+.login .nota{margin:0}
+.hero .b{min-height:44px;font-size:15px;padding:0 28px}
+.tranq{margin:12px 0 4px;padding:0;list-style:none;display:grid;gap:6px}
+.tranq li{padding:8px 12px;border-left:3px solid var(--laranja);background:#fff;border-radius:0 var(--r) var(--r) 0;font-size:14px}
+.como{margin:18px 0 8px;border:1px solid var(--linha);border-radius:var(--r);background:#fff}
+.como summary{padding:9px 14px;cursor:pointer;font-weight:600;font-size:13.5px}
+.como ol{margin:0;padding:4px 18px 12px 34px;display:grid;gap:6px;font-size:14px}
+.dica{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 14px;margin:0 0 12px;background:#fde9df;border:1px solid #f4cdb9;border-radius:var(--r);font-size:15px}
+/* operador: letras e alvos maiores (luz ruim, luvas) */
+.operador{font-size:15px}
+.operador small,.operador .nota{font-size:13px}
+.quebra .tb{overflow-x:visible}
+.quebra table{width:100%;table-layout:fixed}
+.quebra th,.quebra td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+@media(max-width:700px){.quebra th,.quebra td{padding:6px 8px;font-size:13px}.quebra th:nth-child(3),.quebra td:nth-child(3){width:26%}}

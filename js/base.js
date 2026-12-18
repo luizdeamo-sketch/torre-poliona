@@ -112,7 +112,8 @@ function render() {
   if (!EU) return;
   // "telas" ajustadas pelo gestor só podem tirar telas do perfil, nunca acrescentar
   const pode = [...PERFIS[EU.perfil].filter(k => !EU.telas || ['apresentacao', 'sugestoes', 'pessoas', 'uso'].includes(k) || EU.telas.includes(k)), 'conta'];
-  const rota = location.hash.slice(1) || (localStorage.getItem(CHAVE + '-viu') ? pode[1] : 'apresentacao');
+  // o operador abre direto na máquina dele; os demais veem a Apresentação só na primeira vez
+  const rota = location.hash.slice(1) || (localStorage.getItem(CHAVE + '-viu') || EU.perfil === 'producao' ? pode[1] : 'apresentacao');
   const id = TELAS[rota] && pode.includes(rota) ? rota : pode[1];
   localStorage.setItem(CHAVE + '-viu', '1');
   const nv = k => k === 'sugestoes' && typeof respostasNovas === 'function' && respostasNovas() ? ` <i class="cont">${respostasNovas()}</i>` : '';
@@ -121,6 +122,9 @@ function render() {
   $('#menu').innerHTML = ordem.map(link).join('') +
     `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k)).map(link).join('')}<a href="javascript:sair()">Sair</a></div></details>`;
   TELAS[id]($('#tela'));
+  if (id === 'maquina' && !localStorage.getItem(CHAVE + '-dica')) {
+    $('#tela').insertAdjacentHTML('afterbegin', '<div class="dica"><span>Toque em <b>Começar</b> quando a ordem entrar na máquina e em <b>Pronta</b> quando terminar.</span><button class="x" onclick="localStorage.setItem(CHAVE+\'-dica\',\'1\');this.parentNode.remove()">Entendi</button></div>');
+  }
   if (typeof alertaTopo === 'function') alertaTopo(id);
   if (typeof retornoNaTela === 'function') retornoNaTela(id);
   if (typeof usoTela === 'function') usoTela(id);

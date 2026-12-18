@@ -1,5 +1,5 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-31';
+const VERSAO = '20261217-32';
 // cada versão guarda as suas novidades; quem pulou versões vê todas as que perdeu
 const NOVIDADES = {
   '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'],
@@ -15,29 +15,38 @@ const NOVIDADES = {
   ,'20261217-19': ['Analytics com gráficos variados e o número em cima de cada barra: linha da fila ao longo do tempo, cascata de onde vem a fila de hoje, rosca da forma de pagamento, mapa de calor por dia da semana e dispersões (cada cliente e cada pedido é um ponto).']
   ,'20261217-20': ['Os números de produção e prazo agora dizem de onde vêm: enquanto as baixas vêm do Trello, são o que estava programado no cartão, e não o que foi medido.','A cascata do Analytics sempre fecha a conta e mostra o ajuste quando há ordens sem data de pedido.','O registro de uso deixou de guardar nomes de clientes e textos de avisos.']
   ,'20261217-21': ['Visual mais sóbrio: cantos mais retos, bordas finas e o laranja só no que pede atenção.','Analytics enxuto: os gráficos principais em cima e o resto em "Mais detalhes". Os títulos agora dizem a conclusão.','Relatórios foi para o menu da conta (a letra no canto), deixando o menu em uma linha.']
-  ,'20261217-31': ['A previsão da Fábrica agora divide o que a máquina roda pelos dias úteis (antes, só pelos dias em que alguma ordem foi dada como pronta). O ritmo "Roda" cai e as datas de "Fila até" andam para a frente: é a conta mais realista.'],'20261217-31': ['O que você mexe não se perde mais quando a Torre atualiza sozinha ou quando a internet falha: a alteração fica na tela e é enviada de novo. A "Fila até" do Resumo da semana agora usa a mesma conta da Fábrica.'],'20261217-31': ['A Fábrica mostra as duas máquinas lado a lado numa tabela só (fila até, pedido novo entra, quanto roda e aguenta por dia, em aberto, agendado). Toque no título da coluna para escolher a máquina; arrastar uma ordem até ele passa a ordem para aquela máquina.'],'20261217-31': ['Visual novo, mais profissional: menu fino em cima, tabelas compactas, botões menores, números em fonte de painel e uma faixa de alerta com as ordens que passaram do dia. A tela do operador continua com botões grandes.'],'20261217-31': ['Pedidos mais limpo: cabeçalho com as colunas, a semana atual destacada na linha do tempo, linhas mais baixas, números em fonte de painel e a legenda no topo.'],'20261217-31': ['Caixa e Lucro mais limpo: valores alinhados à direita em fonte de painel, negativos em vermelho, avisos no mesmo tom da faixa de alerta, gráfico em preto e telas vazias mais discretas.'],'20261217-31': ['Os gráficos de linha e de barras do Caixa, do Comercial e da Minha máquina deixaram de esticar: o desenho acompanha a largura da tela e as letras ficam legíveis no celular.'],'20261217-31': ['Relatórios: os cinco botões grandes viraram abas finas, como no resto do sistema.'],'20261217-31': ['Mais segurança: a biblioteca de conexão com o banco agora é conferida por assinatura antes de carregar. Nada muda na tela.'],'20261217-31': ['Gestão de acessos: em Pessoas o gestor vê o estágio e o uso de cada um, escolhe as telas que cada pessoa enxerga, reseta a senha e suspende o acesso por um período. Em Minha conta, cada pessoa vê os próprios números, muda o nome que aparece e troca a senha.']
+  ,'20261217-32': ['A previsão da Fábrica agora divide o que a máquina roda pelos dias úteis (antes, só pelos dias em que alguma ordem foi dada como pronta). O ritmo "Roda" cai e as datas de "Fila até" andam para a frente: é a conta mais realista.'],'20261217-32': ['O que você mexe não se perde mais quando a Torre atualiza sozinha ou quando a internet falha: a alteração fica na tela e é enviada de novo. A "Fila até" do Resumo da semana agora usa a mesma conta da Fábrica.'],'20261217-32': ['A Fábrica mostra as duas máquinas lado a lado numa tabela só (fila até, pedido novo entra, quanto roda e aguenta por dia, em aberto, agendado). Toque no título da coluna para escolher a máquina; arrastar uma ordem até ele passa a ordem para aquela máquina.'],'20261217-32': ['Visual novo, mais profissional: menu fino em cima, tabelas compactas, botões menores, números em fonte de painel e uma faixa de alerta com as ordens que passaram do dia. A tela do operador continua com botões grandes.'],'20261217-32': ['Pedidos mais limpo: cabeçalho com as colunas, a semana atual destacada na linha do tempo, linhas mais baixas, números em fonte de painel e a legenda no topo.'],'20261217-32': ['Caixa e Lucro mais limpo: valores alinhados à direita em fonte de painel, negativos em vermelho, avisos no mesmo tom da faixa de alerta, gráfico em preto e telas vazias mais discretas.'],'20261217-32': ['Os gráficos de linha e de barras do Caixa, do Comercial e da Minha máquina deixaram de esticar: o desenho acompanha a largura da tela e as letras ficam legíveis no celular.'],'20261217-32': ['Relatórios: os cinco botões grandes viraram abas finas, como no resto do sistema.'],'20261217-32': ['Mais segurança: a biblioteca de conexão com o banco agora é conferida por assinatura antes de carregar. Nada muda na tela.'],'20261217-32': ['Gestão de acessos: em Pessoas o gestor vê o estágio e o uso de cada um, escolhe as telas que cada pessoa enxerga, reseta a senha e suspende o acesso por um período. Em Minha conta, cada pessoa vê os próprios números, muda o nome que aparece e troca a senha.'],'20261217-32': ['Apresentação refeita para quem vinha do Trello: tabela do que mudou de lugar, respostas para "e os meus cartões?" e "e se a internet cair?", e o dia a dia em tabela. O login ganhou dois botões (Já tenho senha / Primeiro acesso) e não apaga mais o que você digitou quando erra. O operador abre direto em Minha máquina.']
 };
 
 TELAS.apresentacao = el => {
-  el.innerHTML = `<div class="hero"><h1>Até que dia a fábrica está vendida? <em>A Torre responde.</em></h1>
-    <p>Esta é a Torre de Controle - Poliona. O Trello diz em que dia está o cartão. A Torre diz quando o pedido fica pronto e se ele cabe na máquina, comparando o que está programado com o que a 75 e a 120 de fato produzem por dia.</p>
+  const n = DB.itens.length;
+  el.innerHTML = `<div class="hero"><h1>No Trello você via o cartão. <em>Aqui você vê se o pedido cabe na máquina.</em></h1>
+    <p>Esta é a Torre de Controle - Poliona. Ela mostra até que dia a fábrica está vendida e quando cada pedido fica pronto, comparando o que está programado com o que a 75 e a 120 de fato produzem por dia.</p>
     <button class="b" onclick="location.hash=PERFIS[EU.perfil][1]">Começar</button></div>
-  <h2>Como a torre foi montada na Poliona (método Capacity Case)</h2>
-  <div class="tres">
-    <div class="caixa"><b>1. Lê</b><p>Os quadros 75 MM e 120 mm: medida, kg da bobina, quantidade, cliente, nº do pedido, dia programado, etiqueta e o que já foi produzido.</p></div>
-    <div class="caixa"><b>2. Junta</b><p>Cada linha vira uma ordem só, que aparece na carga da máquina, no pedido do cliente e na tela do operador. Digita uma vez.</p></div>
-    <div class="caixa"><b>3. Cria</b><p>O que o Trello não tem: o ritmo real de cada máquina, os dias que não cabem, até quando a fábrica está vendida e o primeiro dia livre para um pedido novo.</p></div>
-  </div>
+  <h2>Quem usava o Trello: o que mudou de lugar</h2>
+  <div class="quebra">${tabela(['No Trello', 'Na Torre', 'Onde'], [
+    ['Cartão', 'Ordem (medida, kg, quantidade, cliente, pedido)', 'Pedidos'],
+    ['Quadro 75 MM e quadro 120 mm', 'As duas máquinas na mesma tabela; toque no título da coluna para ver a 75 ou a 120', 'Fábrica'],
+    ['Arrastar o cartão para Concluído', 'Botão <b>Pronta</b> na linha da ordem', 'Minha máquina ou Fábrica'],
+    ['Data do cartão', 'Dia programado. A previsão de saída aparece em Pedidos', 'Fábrica e Pedidos'],
+    ['Etiqueta colorida', 'Etiqueta de pagamento (Cresol, Gold, Firenze…)', 'Em todas as telas']])}</div>
+  <ul class="tranq">
+    <li><b>Os seus cartões já estão aqui:</b> ${n} ordens dos quadros 75 e 120. Nada foi apagado do Trello.</li>
+    <li><b>O Trello continua sendo lido todo dia às 6h</b> até vocês largarem. O que você mexer na Torre vale: o Trello não sobrescreve.</li>
+    <li><b>Se a internet cair,</b> o que você tocou fica guardado na tela e sobe sozinho quando voltar.</li>
+    <li><b>Se algo travar,</b> toque no balão 💬 no canto da tela. Se não dá para usar o sistema, resolvemos em até 48 horas.</li>
+  </ul>
   <h2>Como se usa no dia a dia</h2>
-  <div class="tres">
-    <div class="caixa"><b>PCP</b><p>Abre a Fábrica. Lança o pedido e a Torre sugere máquina e dia. Para reprogramar, arrasta a ordem até o dia ou toca nela. Se a máquina parar, um botão empurra a fila e lista os clientes para avisar.</p></div>
-    <div class="caixa"><b>Produção</b><p>Abre Minha máquina no celular: o que rodar agora e o que vem depois. Toca em Começar, e em Pronta quando terminar.</p></div>
-    <div class="caixa"><b>Comercial</b><p>Abre Pedidos: quanto do pedido já saiu e quando termina. Antes de prometer prazo, vê na Fábrica o primeiro dia em que cabe.</p></div>
-    <div class="caixa"><b>Financeiro e diretoria</b><p>Caixa e Lucro: caixa realizado e projetado, DRE e balanço. O alerta aparece se o caixa projetado ficar negativo.</p></div>
-  </div>
-  <h2>O que está sendo construído</h2>
-  <div class="caixa">Versão nova toda segunda-feira. As pessoas mandam sugestões de segunda a quarta, temos a reunião na quinta, trabalhamos na quinta e na sexta, e a melhoria sai na segunda. O que impede usar o sistema é urgente e se resolve em até 48 horas. Cada pessoa entra com o seu login e vê o que é da sua função.</div>
-  <p class="nota">Nenhum número desta torre é de exemplo. As previsões usam o ritmo dos dias já produzidos e contam de segunda a sexta, em dois turnos, fora folgas e feriados marcados. Método Torre de Controle · Capacity Case · capacitycase.com.br</p>`;
+  <div class="quebra">${tabela(['Quem', 'Abre', 'O que faz'], [
+    ['PCP', 'Fábrica', 'Lança o pedido e a Torre sugere máquina e dia. Para reprogramar, arrasta a ordem até o dia ou toca nela. Se a máquina parar, um botão empurra a fila e lista os clientes para avisar.'],
+    ['Produção', 'Minha máquina', 'No celular: o que rodar agora e o que vem depois. Toca em Começar e, quando terminar, em Pronta.'],
+    ['Comercial', 'Pedidos', 'Vê quanto do pedido já saiu e quando termina. Antes de prometer prazo, vê na Fábrica o primeiro dia em que cabe.'],
+    ['Financeiro e diretoria', 'Caixa e Lucro', 'Caixa realizado e projetado, DRE e balanço. O alerta aparece se o caixa projetado ficar negativo.']])}</div>
+  <details class="como"><summary>Como a Torre foi montada na Poliona (método Capacity Case)</summary>
+    <ol><li><b>Lê</b> os quadros 75 MM e 120 mm: medida, kg da bobina, quantidade, cliente, nº do pedido, dia programado, etiqueta e o que já foi produzido.</li>
+    <li><b>Junta:</b> cada linha vira uma ordem só, que aparece na carga da máquina, no pedido do cliente e na tela do operador. Digita uma vez.</li>
+    <li><b>Cria</b> o que o Trello não tem: o ritmo real de cada máquina, os dias que não cabem, até quando a fábrica está vendida e o primeiro dia livre para um pedido novo.</li></ol></details>
+  <p class="nota">Versão nova toda segunda-feira; sugestões de segunda a quarta. Nenhum número desta torre é de exemplo. As previsões usam o ritmo dos dias já produzidos e contam de segunda a sexta, em dois turnos, fora folgas e feriados marcados. "Produzido" e "prazo" vêm do que estava programado no cartão. Método Torre de Controle · Capacity Case · capacitycase.com.br</p>`;
 };
 
 // ---------- Importação do Trello (arquivo JSON exportado pelo próprio Trello) ----------
