@@ -4,6 +4,7 @@ const REL_LISTA = [
   ['fila', 'Fila das máquinas', 'O que roda nos próximos dias, em cada extrusora, com a data prevista de sair.'],
   ['avisar', 'Clientes para avisar', 'Pedidos atrasados ou sem data, com a mensagem pronta para copiar.'],
   ['producao', 'Produção do período', 'Quanto saiu de cada máquina, refugo e dias parados.'],
+  ['materia', 'Matéria-prima', 'Saldo, o que a fila consome por semana, até quando dá e o que falta comprar de cada material.'],
   ['semana', 'Resumo da semana', 'Uma folha só para a reunião: o que saiu, o que sai, o que preocupa.']
 ];
 const relTxt = [];   // linhas de texto da folha aberta, para o botão Copiar
@@ -58,6 +59,36 @@ function relProducao() {
     `<h2>Últimos dias com produção</h2>` + tabela(['Dia', 'Kg bons'], dias.map(([d, k]) => [dBR(d), kg(Math.round(k))]), 'Nenhuma ordem foi marcada como pronta neste período.');
 }
 
+function relMateria() {
+  const r = materiaPrima(), h = hoje();
+  relLinha(`Matéria-prima (emitido em ${dBR(h)})`);
+  if (!r) return '<div class="caixa">Ainda não dá para calcular. Informe o saldo de matéria-prima na Fábrica (botão "Informar o saldo") e confira se as duas máquinas têm capacidade.</div>';
+  const cheg = soma(r.chegadas, x => x.kg), falta = r.falta;
+  const semanas = [];
+  for (let s = 0; s < 8; s++) {
+    const ini = somaDias(h, s * 7), fim = somaDias(ini, 6);
+    const k = soma(MAQS, m => soma(Object.entries(cargaPorDia(m)).filter(([d]) => d >= ini && d <= fim), ([, v]) => v));
+    if (k) semanas.push([`${dBR(ini).slice(0, 5)} a ${dBR(fim).slice(0, 5)}`, k]);
+  }
+  const linhas = [
+    ['Saldo hoje', t1(r.saldo) + (r.em === h ? ' (contado hoje)' : ` (contados ${t1(r.informado)} em ${dBR(r.em)}, menos o que rodou desde então)`)],
+    ['Já comprado, a chegar', cheg ? r.chegadas.map(x => `${t1(x.kg)} em ${dBR(x.data)}`).join(' · ') : 'nada'],
+    ['A fila inteira pede', t1(r.total)],
+    ['Acaba em', r.acaba ? (r.acaba === h ? 'hoje' : dCurto(r.acaba)) : 'dá para a fila inteira'],
+    ['Falta comprar', falta ? t1(falta) : 'nada']
+  ];
+  linhas.forEach(([a, b]) => relLinha(`${a}: ${b}`));
+  let o = `<div class="material ${r.acaba ? 'alerta' : ''}"><span>${r.acaba ? `<b class="ruim">A matéria-prima acaba ${r.acaba === h ? 'hoje' : dCurto(r.acaba)}.</b> Faltam ${t1(falta)} para a fila inteira.` : `<b>A matéria-prima dá para a fila inteira.</b>`}</span></div>`;
+  o += tabela(['Assunto', 'Situação'], linhas.map(([a, b]) => [a, `<b>${esc(b)}</b>`]));
+  o += `<h2>Quanto de cada material a fila pede <small>pela mistura da fábrica</small></h2>` + tabela(['Material', 'A fila pede', 'Falta comprar'], FABRICA.mistura.map(([n, p]) => {
+    relLinha(`${n}: pede ${t1(r.total * p)}, falta ${t1(falta * p)}`);
+    return [esc(n), t1(r.total * p), falta ? `<b>${t1(falta * p)}</b>` : '—'];
+  }));
+  o += `<h2>O que a fila consome por semana</h2>` + tabela(['Semana', 'Material que a fila consome'], semanas.map(([s, k]) => { relLinha(`${s}: ${t1(k)}`); return [s, t1(k)]; }), 'Nada programado.');
+  o += '<p class="nota">Cálculo: a fila inteira, rodando no ritmo de cada máquina, contra o saldo informado mais as cargas já compradas. O material é igual ao que vira lona (a Torre ainda não separa a apara que volta). A mistura vem das regras da fábrica explicadas pelo Rafael.</p>';
+  return o;
+}
+
 function relSemana() {
   const h = hoje(), seg = somaDias(h, -((new Date(h + 'T12:00').getDay() + 6) % 7)), dom = somaDias(seg, 6), pass = somaDias(seg, -7);
   const feitas = DB.itens.filter(i => i.status === 'produzido' && i.dataFim >= seg && i.dataFim <= h);
@@ -86,7 +117,7 @@ TELAS.relatorios = el => {
   if (!REL_LISTA.some(r => r[0] === Rel.qual)) Rel.qual = 'fila';
   relTxt.length = 0;
   const atual = REL_LISTA.find(r => r[0] === Rel.qual);
-  const corpo = { fila: relFila, avisar: relAvisar, producao: relProducao, semana: relSemana }[Rel.qual]();
+  const corpo = { fila: relFila, avisar: relAvisar, producao: relProducao, materia: relMateria, semana: relSemana }[Rel.qual]();
   el.innerHTML = `${topo('Relatórios', atual[1])}
     <div class="relescolha">${REL_LISTA.map(([k, t, d]) => `<button class="${k === Rel.qual ? 'on' : ''}" data-rel="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
     ${Rel.qual === 'fila' ? `<div class="barra"><span class="nota">Mostrar:</span>${[3, 7, 14, 30].map(n => `<button class="${Rel.dias === n ? 'b' : 's'}" data-rd="${n}">${n} dias</button>`).join('')}</div>` : ''}

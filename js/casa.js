@@ -1,5 +1,5 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-15';
+const VERSAO = '20261217-16';
 // cada versão guarda as suas novidades; quem pulou versões vê todas as que perdeu
 const NOVIDADES = {
   '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'],
@@ -8,7 +8,8 @@ const NOVIDADES = {
   '20261217-12': ['Minha máquina: botão +1 bobina. Um toque a cada bobina que sai, a tela conta quantas já foram, com Desfazer para o toque errado.'],
   '20261217-13': ['Sugestões e o balão 💬 ficaram mais completos: dá para falar em vez de escrever, colar um print e escolher o tipo. A resposta aparece na tela de onde você mandou, com Ficou bom / Ainda não ficou.', 'O balão se oferece sozinho quando algo trava, mas no máximo uma vez a cada 15 minutos.']
   ,'20261217-14': ['Ajustes por dentro para a gente entender onde o sistema confunde: ele anota por onde você passa e os avisos que aparecem, nunca o que você digita.']
-  ,'20261217-15': ['Novo botão Relatórios: fila das máquinas, clientes para avisar (com a mensagem pronta), produção do período e resumo da semana. Dá para imprimir ou copiar.', 'Novo botão Analytics (só do gestor): quem usou a Torre, onde as pessoas travam e quais telas são mais usadas.']
+  ,'20261217-16': ['Novo botão Relatórios: fila das máquinas, clientes para avisar (com a mensagem pronta), produção do período e resumo da semana. Dá para imprimir ou copiar.', 'Novo botão Analytics (só do gestor): quem usou a Torre, onde as pessoas travam e quais telas são mais usadas.']
+  ,'20261217-16': ['Novo relatório de Matéria-prima: saldo, até quando dá, quanto falta comprar de cada material e o que a fila consome por semana.']
 };
 
 TELAS.apresentacao = el => {
