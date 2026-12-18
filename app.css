@@ -629,3 +629,12 @@ svg.g{width:100%;height:auto;background:#fff;border:1px solid var(--linha);borde
 svg.g text{fill:var(--suave)}
 #finCorpo h2{margin:20px 0 8px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--suave)}
 #finCorpo .barra input[type=number]{width:170px;font-family:var(--mono)}
+
+/* ============ v29: Relatórios, seletor compacto ============ */
+.relescolha{display:flex;flex-wrap:wrap;gap:0;margin:0 0 14px;border-bottom:1px solid var(--linha)}
+.relescolha button{display:block;min-height:0;padding:7px 14px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;text-align:left;box-shadow:none;cursor:pointer;margin-bottom:-1px}
+.relescolha button b{font-size:13.5px;font-weight:500;color:var(--suave)}
+.relescolha button small{display:none}
+.relescolha button:hover b{color:var(--preto)}
+.relescolha button.on{border-bottom-color:var(--laranja);background:transparent}
+.relescolha button.on b{color:var(--preto);font-weight:600}
