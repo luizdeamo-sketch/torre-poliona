@@ -101,7 +101,7 @@ function graficoLinha(rotulos, v, nome) {
 // Rotas
 const TELAS = {}, MENU = [
   ['apresentacao', 'Apresentação'], ['fabrica', 'Fábrica'], ['pedidos', 'Pedidos'], ['maquina', 'Minha máquina'],
-  ['financeiro', 'Caixa e Lucro'], ['sugestoes', 'Sugestões']
+  ['financeiro', 'Caixa e Lucro'], ['relatorios', 'Relatórios'], ['analytics', 'Analytics'], ['sugestoes', 'Sugestões']
 ], ENGRENAGEM = [['dados', 'Dados e Trello'], ['pessoas', 'Pessoas']];
 function render() {
   if (!EU) return;

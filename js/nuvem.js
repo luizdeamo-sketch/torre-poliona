@@ -11,10 +11,10 @@ const LISTAS = ['itens', 'clientes', 'horas', 'paradas', 'devolucoes', 'lancamen
 const MAPAS = ['dre', 'balanco', 'caixaPassado', 'produtos'];
 // a segunda tela de cada lista é a de entrada do perfil
 const PERFIS = {
-  gestor: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'financeiro', 'sugestoes', 'dados', 'pessoas', 'comercial'],
-  pcp: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'sugestoes', 'dados', 'comercial'],
+  gestor: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'financeiro', 'relatorios', 'analytics', 'sugestoes', 'dados', 'pessoas', 'comercial'],
+  pcp: ['apresentacao', 'fabrica', 'pedidos', 'maquina', 'relatorios', 'sugestoes', 'dados', 'comercial'],
   producao: ['apresentacao', 'maquina', 'fabrica', 'sugestoes'],
-  comercial: ['apresentacao', 'pedidos', 'fabrica', 'sugestoes', 'comercial'],
+  comercial: ['apresentacao', 'pedidos', 'fabrica', 'relatorios', 'sugestoes', 'comercial'],
   financeiro: ['apresentacao', 'financeiro', 'sugestoes']
 };
 const NOME_PERFIL = { gestor: 'Gestor (vê tudo)', pcp: 'PCP', producao: 'Produção', comercial: 'Comercial', financeiro: 'Financeiro' };

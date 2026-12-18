@@ -351,3 +351,18 @@ details.grupo[open]>summary h3 span::after{content:"  −"}
 #dlg textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid #cfc7bd}
 .anexo{background:#fff;color:var(--preto);border:1px solid var(--linha);border-radius:12px;min-height:46px;padding:0 16px;font:600 14px Inter,Arial,sans-serif}
 .anexo:hover{border-color:var(--preto)}
+
+.relescolha{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0 0 14px}
+.relescolha button{text-align:left;background:#fff;border:1px solid var(--linha);border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:4px}
+.relescolha button small{color:var(--suave);font-size:12px;line-height:1.35}
+.relescolha button.on{border-color:var(--acao);box-shadow:0 0 0 2px var(--acao) inset}
+.folha-rel{margin:12px 0}
+.folha-rel h2 small,#tela h2 small{font-size:12px;font-weight:500;color:var(--suave);margin-left:6px}
+.nao-imprime{margin-top:14px}
+@media print{
+  header,#menu,#balao,#faixa,.desfazer,.nao-imprime,.relescolha,.barra,.topo .olho~*:not(h1){display:none!important}
+  body{background:#fff}
+  .topo h1{font-size:22px}
+  .tb{overflow:visible}
+  table{font-size:11px}
+}
