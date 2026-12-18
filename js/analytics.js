@@ -7,13 +7,16 @@ if (![30, 90, 0].includes(Es.dias)) Es.dias = 90;
 const segDe = d => somaDias(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
 const kgReal = i => i.kgBoa ?? kgProg(i) ?? 0;
 const mediana = l => { const s = [...l].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
-const COR_A = 'var(--acao)', COR_B = '#1c1917', COR_N = '#8a7f74', COR_G = '#b8afa5';
+const COR_A = 'var(--acao)', COR_B = '#1c1917', COR_N = '#8a7f74', COR_G = '#b8afa5';   // laranja só para o que atrasou ou desviou
 const nt = v => v >= 9950 ? fmt(v / 1000) : fmt(v / 1000, 1);   // toneladas sem a unidade, para caber em cima da barra
 const estreito = () => innerWidth < 700;
-const largura = cheia => estreito() ? Math.max(260, innerWidth - 76) : Math.max(300, Math.min(cheia ? 1040 : 560, cheia ? innerWidth - 110 : (innerWidth - 100) / 2 - 36));
+const largura = cheia => {
+  const t = document.getElementById('tela'), W = (t && t.clientWidth) || innerWidth - 40, n = Math.max(1, Math.floor((W + 14) / 434)), col = (W - 14 * (n - 1)) / n;
+  return Math.round(Math.max(260, (cheia ? W : col) - 34));
+};
 
 // barras horizontais: [rótulo, valor, observação]
-function gBarras(linhas, f = t1, cor = COR_A) {
+function gBarras(linhas, f = t1, cor = COR_B) {
   const m = Math.max(1, ...linhas.map(l => l[1]));
   return `<div class="hb">${linhas.map(([r, v, x]) => `<div class="hl" title="${esc(r)}: ${esc(f(v))}"><span class="hr">${esc(r)}</span><span class="hbar"><i style="width:${Math.max(1.5, v / m * 100)}%;background:${cor}"></i></span><span class="hv">${esc(f(v))}${x ? ` <small>${esc(x)}</small>` : ''}</span></div>`).join('')}</div>`;
 }
@@ -38,7 +41,7 @@ function gColunas(rotulos, series, empilhado, f = t1, nf = nt) {
 }
 
 // linha com área: evolução de um número ao longo das semanas
-function gLinha(rotulos, valores, f = t1, nf = nt, cor = COR_A) {
+function gLinha(rotulos, valores, f = t1, nf = nt, cor = COR_B) {
   const W = largura(false), H = 200, e = 30, d = 14, b = 26, m = Math.max(1, ...valores) * 1.12;
   const x = i => e + (valores.length > 1 ? i / (valores.length - 1) : .5) * (W - e - d), y = v => H - b - v / m * (H - b - 22);
   const pts = valores.map((v, i) => [x(i), y(v)]);
@@ -89,7 +92,7 @@ function gDispersao(pontos, { fx, fy, nx, ny, rotular = 4 }) {
     ${ticks.map(t => `<text x="${x(mx * t / 1.06)}" y="${H - b + 16}" text-anchor="middle" class="vt suave">${nx(mx * t / 1.06)}</text>`).join('')}
     <text x="${(W + e) / 2}" y="${H - 4}" text-anchor="middle" class="vt">${esc(fx)}</text>
     <text transform="translate(12 ${(H - b) / 2}) rotate(-90)" text-anchor="middle" class="vt">${esc(fy)}</text>
-    ${pontos.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4.5" fill="${COR_A}" fill-opacity=".72" stroke="#fff" stroke-width="1.5"><title>${esc(p[2])}: ${nx(p[0])} · ${ny(p[1])}</title></circle>`).join('')}
+    ${pontos.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4.5" fill="${COR_B}" fill-opacity=".6" stroke="#fff" stroke-width="1.5"><title>${esc(p[2])}: ${nx(p[0])} · ${ny(p[1])}</title></circle>`).join('')}
     ${nomes.map(p => { const dir = x(p[0]) > W - 100; return `<text x="${x(p[0]) + (dir ? -9 : 9)}" y="${y(p[1]) + 4}" text-anchor="${dir ? 'end' : 'start'}" class="vt forte">${esc(p[2].slice(0, 14))}</text>`; }).join('')}</svg>`;
 }
 
@@ -193,35 +196,24 @@ TELAS.analytics = el => {
     <p class="nota">${comparavel ? [variacao(kgFeito, soma(feitasAnt, kgReal)) && 'Produção: ' + variacao(kgFeito, soma(feitasAnt, kgReal)), variacao(nPed(ped), nPed(pedAnt)) && 'Pedidos: ' + variacao(nPed(ped), nPed(pedAnt))].filter(Boolean).join(' · ') : `Os dados do Trello começam em ${dBR(primeiro)}; por isso ainda não dá para comparar com o período anterior.`}</p>
 
     <div class="gcols">
-    <section class="graf cheia"><h2>O que entrou e o que saiu, por semana <small>toneladas</small></h2>
-      ${sem(`Entraram ${t1(kgPed)} em pedidos e saíram ${t1(kgFeito)} de produção. Quando a barra escura passa da laranja várias semanas seguidas, a fábrica está acumulando.`, gColunas(rotulos, [{ nome: 'Entrou (pedidos)', cor: COR_B, v: entrou }, { nome: 'Saiu (produzido)', cor: COR_A, v: saiu }]))}
+    <section class="graf cheia"><h2>${kgPed > kgFeito ? `Entraram ${t1(kgPed - kgFeito)} a mais do que saíram` : `Saíram ${t1(kgFeito - kgPed)} a mais do que entraram`} <small>por semana, em toneladas</small></h2>
+      ${sem(`Pedidos: ${t1(kgPed)} · Produzido*: ${t1(kgFeito)}.`, gColunas(rotulos, [{ nome: 'Entrou (pedidos)', cor: COR_B, v: entrou }, { nome: 'Saiu (produzido*)', cor: COR_N, v: saiu }]))}
     </section>
-    <section class="graf"><h2>A fila ao longo do tempo <small>toneladas abertas no fim de cada semana</small></h2>
-      ${sem(`A fila foi de ${t1(filaSem[0])} para ${t1(filaSem.at(-1))}. Linha subindo é pedido entrando mais rápido do que a fábrica entrega.`, gLinha(rotulos, filaSem))}
+    <section class="graf"><h2>A fila ${filaSem.at(-1) >= filaSem[0] ? 'cresceu' : 'diminuiu'} no período <small>toneladas abertas no fim de cada semana</small></h2>
+      ${sem(`De ${t1(filaSem[0])} para ${t1(filaSem.at(-1))}.`, gLinha(rotulos, filaSem))}
     </section>
     <section class="graf"><h2>De onde vem a fila de hoje <small>toneladas</small></h2>
       ${sem(`${t1(filaIni)} já estavam na fila, entraram ${t1(soma(ped, kp))} e saíram ${t1(saiuMaq('120') + saiuMaq('75'))}${Math.abs(ajuste) >= 100 ? `, com ajuste de ${ajuste > 0 ? '+' : '−'}${t1(Math.abs(ajuste))} (ordens sem data de pedido ou antigas)` : ''}: sobram ${t1(filaHoje)}.`, gCascata(cascata))}
     </section>
     <section class="graf cheia"><h2>Produção por semana e por máquina <small>toneladas</small></h2>
-      ${sem(`75 mm: ${t1(soma(porMaq('75'), x => x))} · 120 mm: ${t1(soma(porMaq('120'), x => x))} no período. A última coluna é a semana em andamento.`, gColunas(rotulos, [{ nome: '120 mm', cor: COR_B, v: porMaq('120') }, { nome: '75 mm', cor: COR_A, v: porMaq('75') }], true))}
-    </section>
-    <section class="graf"><h2>Etiqueta financeira no Trello <small>parte do volume</small></h2>
-      ${sem(`Só ${fmt(soma(ped.filter(i => i.etiqueta), kp) / Math.max(1, kgPed) * 100)}% do volume tem etiqueta no Trello. Quanto mais etiquetado, mais confiável a leitura de caixa.`, gRosca(fatiasPag, t1, t1(kgPed)))}
+      ${sem(`75 mm: ${t1(soma(porMaq('75'), x => x))} · 120 mm: ${t1(soma(porMaq('120'), x => x))}. Última coluna: semana em andamento.`, gColunas(rotulos, [{ nome: '120 mm', cor: COR_B, v: porMaq('120') }, { nome: '75 mm', cor: COR_N, v: porMaq('75') }], true))}
     </section>
     <section class="graf"><h2>Quem mais pede <small>kg no período</small></h2>
-      ${sem(`${nClientes} clientes fizeram pedido${novos ? `, ${novos} deles pela primeira vez` : ''}. Os 5 maiores respondem por ${kgPed ? fmt(top5 / kgPed * 100) : 0}% do volume.`,
+      ${sem(`Os 5 maiores respondem por ${kgPed ? fmt(top5 / kgPed * 100) : 0}% do volume (${nClientes} clientes).`,
         gBarras(ranking.slice(0, 10).map(([c, x]) => [c, x.kg, `${x.ped.size} ped.`])))}
-    </section>
-    <section class="graf"><h2>Cada cliente é um ponto <small>quantos pedidos × quantas toneladas</small></h2>
-      ${ranking.length ? sem(`${recorrentes} clientes fizeram 2 pedidos ou mais; ${nClientes - recorrentes} fizeram um só. Pontos no alto são os que mais compram; pontos à direita, os que mais voltam.`,
-        gDispersao(ranking.map(([c, x]) => [x.ped.size, x.kg, c]), { fx: 'Pedidos no período', fy: 'Toneladas', nx: v => fmt(v), ny: v => nt(v) })) : vazio}
     </section>
     <section class="graf"><h2>Prazo programado <small>da criação do cartão até a data de vencimento, por ordem</small></h2>
       ${prazos.length ? sem(`Em metade das ordens, o vencimento do cartão estava a até ${fmt(med)} dias corridos da criação (${prazos.length} ordens prontas no período).`, gBarras(faixas, v => fmt(v) + ' ordens', COR_B)) : vazio}
-    </section>
-    <section class="graf"><h2>Pedido grande demora mais? <small>cada ponto é um pedido pronto</small></h2>
-      ${prontos.length > 2 ? sem(`Pedidos até 1 t levaram ${pequenos.length ? fmt(mediana(pequenos)) : '—'} dias (típico); acima de 1 t, ${grandes.length ? fmt(mediana(grandes)) : '—'} dias.`,
-        gDispersao(prontos.map(p => [p.kg, p.d, p.cli]), { fx: 'Tamanho do pedido (t)', fy: 'Dias até ficar pronto', nx: v => nt(v), ny: v => fmt(v), rotular: 3 })) : vazio}
     </section>
     <section class="graf cheia"><h2>Atraso de entrega <small>dia em que ficou pronta contra o dia programado no cartão</small></h2>
       ${comData.length ? sem(`${fmt(pctPrazo)}% das ordens com baixa na Torre ficaram prontas no dia programado ou antes. ${tarde.length} ficaram prontas depois, com atraso médio de ${fmt(mediaAtraso, 1)} dias. Hoje há ${emAtraso.length} ordens vencidas e ainda abertas (${t1(kgAtraso)}).`, '') : sem(`Hoje há ${emAtraso.length} ordens vencidas e ainda abertas (${t1(kgAtraso)}).`, '<div class="caixa">O atraso das ordens que já saíram ainda não pode ser medido. Na importação do Trello, a data de término foi gravada igual à data do cartão, então a promessa original se perdeu. A medição começa sozinha com as ordens que a fábrica der como prontas aqui na Torre.</div>')}
@@ -229,10 +221,23 @@ TELAS.analytics = el => {
         ${comData.length ? `<div><h3>Ordens prontas com atraso, por semana</h3>${gColunas(rotulos, [{ nome: 'Ordens prontas com atraso', cor: COR_A, v: atrasoPorSem }], false, v => fmt(v) + ' ordens', v => fmt(v))}</div>
         <div><h3>Quanto atrasaram</h3>${gBarras(faixasAtraso, v => fmt(v) + ' ordens', COR_B)}
           <h3>Prontas no dia ou antes, por máquina</h3>${gBarras(maqPrazo, v => fmt(v) + '%', COR_B)}</div>` : ''}
-        <div><h3>Vencidas e abertas, há quanto tempo</h3>${emAtraso.length ? gBarras(idadeAberta, v => fmt(v) + ' ordens', COR_B) : '<div class="vazio">Nenhuma ordem vencida. 🎉</div>'}</div>
-        <div><h3>Vencidas e ainda abertas, por cliente <small>dias de atraso da mais antiga</small></h3>${rankAtraso.length ? gBarras(rankAtraso.map(([c, x]) => [c, x.dias, `${x.n} ord. · ${t1(x.kg)}`]), v => fmt(v) + ' dias') : '<div class="vazio">Nenhuma ordem vencida. 🎉</div>'}</div>
+        <div><h3>Vencidas e abertas, há quanto tempo</h3>${emAtraso.length ? gBarras(idadeAberta, v => fmt(v) + ' ordens', COR_B) : '<div class="vazio">Nenhuma ordem vencida.</div>'}</div>
+        <div><h3>Vencidas e ainda abertas, por cliente <small>dias de atraso da mais antiga</small></h3>${rankAtraso.length ? gBarras(rankAtraso.map(([c, x]) => [c, x.dias, `${x.n} ord. · ${t1(x.kg)}`]), v => fmt(v) + ' dias') : '<div class="vazio">Nenhuma ordem vencida.</div>'}</div>
       </div>
       <p class="nota">Vencida é a ordem aberta cujo dia programado já passou. Se alguém muda a data da ordem, a idade do atraso recomeça. Pedidos agendados pelo cliente não entram como atraso.</p>
+    </section>
+    </div>
+    <details class="mais"><summary>Mais detalhes (pagamento, clientes, largura e peso da bobina)</summary><div class="gcols">
+    <section class="graf"><h2>Etiqueta financeira no Trello <small>parte do volume</small></h2>
+      ${sem(`Só ${fmt(soma(ped.filter(i => i.etiqueta), kp) / Math.max(1, kgPed) * 100)}% do volume tem etiqueta no Trello. Quanto mais etiquetado, mais confiável a leitura de caixa.`, gRosca(fatiasPag, t1, t1(kgPed)))}
+    </section>
+    <section class="graf"><h2>Cada cliente é um ponto <small>quantos pedidos × quantas toneladas</small></h2>
+      ${ranking.length ? sem(`${recorrentes} clientes fizeram 2 pedidos ou mais; ${nClientes - recorrentes} fizeram um só. Pontos no alto são os que mais compram; pontos à direita, os que mais voltam.`,
+        gDispersao(ranking.map(([c, x]) => [x.ped.size, x.kg, c]), { fx: 'Pedidos no período', fy: 'Toneladas', nx: v => fmt(v), ny: v => nt(v) })) : vazio}
+    </section>
+    <section class="graf"><h2>Pedido grande demora mais? <small>cada ponto é um pedido pronto</small></h2>
+      ${prontos.length > 2 ? sem(`Pedidos até 1 t levaram ${pequenos.length ? fmt(mediana(pequenos)) : '—'} dias (típico); acima de 1 t, ${grandes.length ? fmt(mediana(grandes)) : '—'} dias.`,
+        gDispersao(prontos.map(p => [p.kg, p.d, p.cli]), { fx: 'Tamanho do pedido (t)', fy: 'Dias até ficar pronto', nx: v => nt(v), ny: v => fmt(v), rotular: 3 })) : vazio}
     </section>
     <section class="graf"><h2>Largura da lona <small>kg pedidos</small></h2>
       ${sem('Qual largura mais sai, para planejar bobina e matéria-prima.', gBarras(Object.entries(larg).sort((a, b) => b[1] - a[1]).slice(0, 8)))}
@@ -240,7 +245,7 @@ TELAS.analytics = el => {
     <section class="graf"><h2>Peso da bobina <small>bobinas pedidas</small></h2>
       ${sem('Os pesos que mais se repetem nos pedidos.', gBarras(topBob, v => fmt(v) + ' bob.', COR_B))}
     </section>
-    </div>
+    </div></details>
     <p class="nota">Pedidos contam pela data em que entraram; produção, pela data em que a ordem foi marcada como pronta. Passe o mouse (ou toque) num ponto ou numa barra para ver o valor.</p>`;
   el.querySelectorAll('[data-es]').forEach(b => b.onclick = () => { Es.dias = +b.dataset.es; localStorage.setItem(CHAVE + '-es', Es.dias); render(); });
 };

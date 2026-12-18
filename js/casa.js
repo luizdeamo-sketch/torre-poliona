@@ -1,5 +1,5 @@
 // Apresentação, importação do Trello, backup, Sugestões, balão e aviso de versão nova.
-const VERSAO = '20261217-20';
+const VERSAO = '20261217-21';
 // cada versão guarda as suas novidades; quem pulou versões vê todas as que perdeu
 const NOVIDADES = {
   '20261217-9': ['Pedidos virou uma linha do tempo: cada cliente numa linha, com a data em que o pedido sai.', 'Abra o pedido para copiar a resposta do cliente, passar tudo para outro dia, marcar tudo pronto ou entregue.', 'Na Fábrica dá para marcar várias ordens como prontas de uma vez, com Desfazer. A tela abre em hoje e nos próximos dois dias.', 'Minha máquina cabe na tela do computador.', 'A matéria-prima desconta sozinha o que já rodou desde a última contagem.'],
@@ -14,6 +14,7 @@ const NOVIDADES = {
   ,'20261217-18': ['Analytics: nova seção Atraso de entrega, com as ordens vencidas que ainda estão abertas, há quanto tempo e de quais clientes. O atraso das ordens que já saíram passa a ser medido a partir das baixas dadas na Torre.']
   ,'20261217-19': ['Analytics com gráficos variados e o número em cima de cada barra: linha da fila ao longo do tempo, cascata de onde vem a fila de hoje, rosca da forma de pagamento, mapa de calor por dia da semana e dispersões (cada cliente e cada pedido é um ponto).']
   ,'20261217-20': ['Os números de produção e prazo agora dizem de onde vêm: enquanto as baixas vêm do Trello, são o que estava programado no cartão, e não o que foi medido.','A cascata do Analytics sempre fecha a conta e mostra o ajuste quando há ordens sem data de pedido.','O registro de uso deixou de guardar nomes de clientes e textos de avisos.']
+  ,'20261217-21': ['Visual mais sóbrio: cantos mais retos, bordas finas e o laranja só no que pede atenção.','Analytics enxuto: os gráficos principais em cima e o resto em "Mais detalhes". Os títulos agora dizem a conclusão.','Relatórios foi para o menu da conta (a letra no canto), deixando o menu em uma linha.']
 };
 
 TELAS.apresentacao = el => {
