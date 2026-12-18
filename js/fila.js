@@ -257,24 +257,30 @@ function maquinaParou() {
 
 // ---------- Fábrica ----------
 // Dois números: o que a máquina rodou de fato (com a resina que teve) e o que ela aguenta no papel.
-function dupla(m, p) {
-  const teo = capacidadeTeorica(m);
-  if (!p.cap || !teo) return '';
-  const real = p.cap.kg, folga = teo > real * 1.15;
-  const sem = folga && p.total ? previsao(m, 0, {}, null, teo).fim : null;
-  return `<span class="dupla"><span title="${esc(p.cap.origem)}">Roda <b>${t1(real)}</b>/dia</span><span title="${FABRICA[m].kgh} kg por hora, ${HORAS_DIA} horas de trabalho por dia, sem contar trocas">Aguenta <b>${t1(teo)}</b>/dia</span></span>${folga ? `<span class="sub">${sem && p.fim && sem < p.fim ? `Com resina de sobra a fila acabaria em <b>${dCurto(sem)}</b> (hoje: ${dCurto(p.fim)}).` : `A máquina tem folga de ${t1(teo - real)}/dia: pode ser material ou pedido; a confirmar com o Guilherme.`}</span>` : ''}`;
-}
-function placaMaquina(m) {
+function dadosMaq(m) {
   const p = previsao(m), ab = DB.itens.filter(i => i.maquina === m && aberta(i)), r = ab.find(i => i.status === 'processo');
-  const ag = ab.filter(agendada), risco = agendadasEmRisco(m);
-  return `<button class="placa ${m === Fila.maq ? 'on' : ''}" data-maq="${m}">
-    <span class="nome"><i></i>Máquina ${m} mm</span>
-    <span class="frase">${!p.total ? 'Sem fila programada.' : p.fim ? `Fila até <b>${dCurto(p.fim)}</b>` : `<b>${t1(p.total)}</b> na fila`}</span>
-    <span class="sub">${p.entra ? `Pedido novo entra a partir de <b>${dCurto(p.entra)}</b>` : p.cap ? 'Sem dia livre à vista' : 'O ritmo aparece depois de 5 dias de produção'}</span>
-    ${dupla(m, p)}
-    ${ag.length ? `<span class="sub">+ ${t1(soma(ag, kgProg))} que o cliente agendou${risco ? `. <b>${t1(risco)} podem não ficar prontas no dia combinado</b>` : ''}</span>` : ''}
-    <span class="pe">${ab.length} ${ab.length === 1 ? 'ordem' : 'ordens'} · ${t1(soma(ab, kgProg))}${r ? ` · rodando ${esc(r.cliente || produtoDe(r))}` : ''}</span>
-  </button>`;
+  const ag = ab.filter(agendada), risco = agendadasEmRisco(m), teo = capacidadeTeorica(m);
+  const real = p.cap?.kg, folga = !!(real && teo && teo > real * 1.15);
+  const sem = folga && p.total ? previsao(m, 0, {}, null, teo).fim : null;
+  return { p, ab, r, ag, risco, teo, real, folga, sem };
+}
+// Uma tabela com as duas máquinas lado a lado (o título de cada coluna escolhe a máquina e recebe ordens arrastadas)
+function tabelaMaquinas() {
+  const D = Object.fromEntries(MAQS.map(m => [m, dadosMaq(m)]));
+  const linha = (rot, f, dica = '') => `<tr><th scope="row" ${dica ? `title="${esc(dica)}"` : ''}>${rot}</th>${MAQS.map(m => `<td>${f(D[m], m)}</td>`).join('')}</tr>`;
+  const notas = MAQS.filter(m => D[m].folga).map(m => {
+    const d = D[m];
+    return `${m} mm: ${d.sem && d.p.fim && d.sem < d.p.fim ? `com resina de sobra a fila acabaria em <b>${dCurto(d.sem)}</b> (hoje: ${dCurto(d.p.fim)}).` : `folga de ${t1(d.teo - d.real)}/dia, pode ser material ou pedido; a confirmar com o Guilherme.`}`;
+  });
+  return `<div class="tmaq-w"><table class="tmaq"><thead><tr><td></td>${MAQS.map(m => `<th scope="col"><button class="placa ${m === Fila.maq ? 'on' : ''}" data-maq="${m}"><i></i>${m} mm</button></th>`).join('')}</tr></thead><tbody>
+    ${linha('Fila até', d => !d.p.total ? 'sem fila' : d.p.fim ? `<b>${dCurto(d.p.fim)}</b>` : `<b>${t1(d.p.total)}</b> na fila`)}
+    ${linha('Pedido novo entra', d => d.p.entra ? `<b>${dCurto(d.p.entra)}</b>` : d.p.cap ? 'sem dia livre' : '<span class="mudo">depois de 5 dias de produção</span>')}
+    ${linha('Roda por dia', d => d.real ? `<b>${t1(d.real)}</b>` : '—', 'Média por dia útil do que foi marcado como pronto')}
+    ${linha('Aguenta por dia', d => d.teo ? `<b>${t1(d.teo)}</b>` : '—', 'Capacidade da extrusora: kg por hora × horas de trabalho, sem contar trocas')}
+    ${linha('Em aberto', d => `${d.ab.length} ${d.ab.length === 1 ? 'ordem' : 'ordens'} · ${t1(soma(d.ab, kgProg))}`)}
+    ${linha('Cliente agendou', d => d.ag.length ? `${t1(soma(d.ag, kgProg))}${d.risco ? ` <span class="ruimtxt">(${t1(d.risco)} podem atrasar)</span>` : ''}` : '—')}
+    ${linha('Rodando agora', d => d.r ? esc(d.r.cliente || produtoDe(d.r)) : '<span class="mudo">nenhuma</span>')}
+  </tbody></table></div>${notas.length ? `<p class="nota">${notas.join(' ')}</p>` : ''}`;
 }
 function reguaDias(m, ab) {
   const h = hoje(), cap = capacidade(m), c = cargaPorDia(m);
@@ -360,7 +366,7 @@ TELAS.fabrica = el => {
     return `<section class="grupo"><h3 class="${cls}" ${dia ? `data-solta="${g}"` : ''}><span>${tit}</span><small>${info}</small></h3>${miolo}</section>`;
   }).join('');
 
-  el.innerHTML = `<div class="placas">${MAQS.map(placaMaquina).join('')}</div>
+  el.innerHTML = `${tabelaMaquinas()}
     <div class="chips">${chip('', 'em aberto', ab.length)}${chip('atrasadas', 'passaram do dia', atras.length, atras.length ? 'ruim' : '')}${chip('fila', 'na fila', naFila.length)}${chip('agendadas', 'o cliente agendou', agend.length)}${chip('semdata', 'sem data', semData.length)}${chip('estourados', estour.length === 1 ? 'dia não cabe' : 'dias não cabem', estour.length, estour.length ? 'ruim' : '')}${daMaq.some(esperaCorte) ? chip('corte', 'no corte', daMaq.filter(esperaCorte).length) : ''}<span class="chip fixo"><b>${t1(soma(sete, i => i.kgBoa ?? kgProg(i)))}</b>prontas em 7 dias</span></div>
     ${faixaMaterial()}
     ${reguaDias(m, ab)}
