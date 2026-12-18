@@ -118,9 +118,12 @@ function render() {
   localStorage.setItem(CHAVE + '-viu', '1');
   const nv = k => k === 'sugestoes' && typeof respostasNovas === 'function' && respostasNovas() ? ` <i class="cont">${respostasNovas()}</i>` : '';
   const link = ([k, t]) => `<a href="#${k}" class="${k === id ? 'on' : ''}">${t}${nv(k)}</a>`;
-  const ordem = MENU.filter(([k]) => pode.includes(k)).sort((x, y) => pode.indexOf(x[0]) - pode.indexOf(y[0]));
+  // gestor novo vê o essencial: Caixa e Lucro e Analytics aparecem depois de 7 dias de uso, ou quando ele pedir em "Mostrar todas as telas"
+  if (!localStorage.getItem(CHAVE + '-desde')) localStorage.setItem(CHAVE + '-desde', Date.now());
+  const enxuto = EU.perfil === 'gestor' && !EU.telas && !localStorage.getItem(CHAVE + '-menu-todo') && Date.now() - +localStorage.getItem(CHAVE + '-desde') < 7 * 864e5;
+  const ordem = MENU.filter(([k]) => pode.includes(k) && !(enxuto && ['financeiro', 'analytics'].includes(k))).sort((x, y) => pode.indexOf(x[0]) - pode.indexOf(y[0]));
   $('#menu').innerHTML = ordem.map(link).join('') +
-    `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k)).map(link).join('')}<a href="javascript:sair()">Sair</a></div></details>`;
+    `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k)).map(link).join('')}${enxuto ? '<a href="javascript:localStorage.setItem(CHAVE+\'-menu-todo\',\'1\');render()">Mostrar todas as telas</a>' : ''}<a href="javascript:sair()">Sair</a></div></details>`;
   TELAS[id]($('#tela'));
   if (id === 'maquina' && !localStorage.getItem(CHAVE + '-dica')) {
     $('#tela').insertAdjacentHTML('afterbegin', '<div class="dica"><span>Toque em <b>Começar</b> quando a ordem entrar na máquina e em <b>Pronta</b> quando terminar.</span><button class="x" onclick="localStorage.setItem(CHAVE+\'-dica\',\'1\');this.parentNode.remove()">Entendi</button></div>');

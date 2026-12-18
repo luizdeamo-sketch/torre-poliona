@@ -472,6 +472,6 @@ function alertaTopo(id) {
   a.hidden = !l.length && !falha;
   if (a.hidden) return;
   a.innerHTML = (l.length ? `<b>${l.length} ${l.length === 1 ? 'ordem passou' : 'ordens passaram'} do dia programado</b><span class="n">${t1(soma(l, kgProg))}</span><a href="#fabrica" id="verAtraso">Ver as ordens</a>` : '') +
-    (falha ? `<span class="trf"><b>A leitura do Trello falhou</b> em ${new Date(falha.ultima).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}. A Torre continua com os dados que tem. <a href="#dados">Ver em Dados e Trello</a></span>` : '');
+    (falha ? `<span class="trf"><b>A leitura do Trello falhou</b> em ${new Date(falha.ultima).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}. A Torre continua com os dados que tem. ${['gestor', 'pcp'].includes(EU.perfil) ? '<a href="#dados">Ver em Dados e Trello</a>' : 'Se a fila parecer velha, avise o gestor.'}</span>` : '');
   if (l.length) $('#verAtraso').onclick = () => { Fila.filtro = 'atrasadas'; Fila.dia = ''; Fila.busca = ''; if (location.hash === '#fabrica') render(); };
 }

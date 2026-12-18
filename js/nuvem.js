@@ -108,13 +108,13 @@ async function enviar() {
     for (const id of lote) delete espelho[id];
   }
 }
-// situação da leitura diária do Trello (só gestor e PCP veem); confere a cada 5 minutos
+// situação da leitura diária do Trello (todos os perfis veem só "falhou ou não" e a hora); confere a cada 5 minutos
 let TRELLO = null, _trT = 0;
 async function lerEstadoTrello() {
-  if (!['gestor', 'pcp'].includes(EU.perfil) || Date.now() - _trT < 3e5) return;
+  if (Date.now() - _trT < 3e5) return;
   _trT = Date.now();
-  const { data } = await sb.rpc('poli_trello_estado');
-  TRELLO = data && data.ligado ? data : null;
+  const { data } = await sb.rpc('poli_trello_falha');
+  TRELLO = data && data.falhou ? { resultado: 'Falhou', ultima: data.ultima } : null;
 }
 const quando = t => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 // confere a cada rodada se o acesso continua valendo e se o gestor mudou as telas da pessoa
