@@ -625,7 +625,7 @@ td.neg{color:var(--verm)}
 #finCorpo .abas button{padding:5px 14px;border:0;border-radius:3px;font-size:13px}
 #finCorpo .abas button.on{background:#fff;color:var(--preto);box-shadow:0 1px 1px rgba(0,0,0,.08)}
 /* gráficos de linha */
-svg.g{width:100%;height:auto;max-height:260px;background:#fff;border:1px solid var(--linha);border-radius:var(--r);padding:8px 10px;box-sizing:border-box}
+svg.g{width:100%;height:auto;background:#fff;border:1px solid var(--linha);border-radius:var(--r);padding:8px 10px;box-sizing:border-box}
 svg.g text{fill:var(--suave)}
 #finCorpo h2{margin:20px 0 8px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--suave)}
 #finCorpo .barra input[type=number]{width:170px;font-family:var(--mono)}

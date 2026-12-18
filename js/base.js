@@ -73,9 +73,11 @@ function formulario(titulo, campos, inicial, gravar, extra = '') {
   d.showModal();
 }
 
+// largura real do gráfico: o desenho nasce no tamanho da tela e as letras ficam legíveis (sem esticar)
+const largGraf = () => Math.max(300, Math.min(1500, ($('#tela')?.clientWidth || innerWidth) - 34));
 function graficoBarras(rotulos, series) {
   const max = Math.max(1, ...series.flatMap(s => s.v.map(Math.abs)));
-  const W = 1000, H = 240, P = 28, passo = (W - 2 * P) / rotulos.length, lb = passo * .8 / series.length;
+  const W = largGraf(), H = W < 520 ? 200 : 240, P = 28, passo = (W - 2 * P) / rotulos.length, lb = passo * .8 / series.length;
   let o = '';
   rotulos.forEach((r, i) => {
     series.forEach((s, j) => {
@@ -85,20 +87,20 @@ function graficoBarras(rotulos, series) {
     o += `<text x="${P + i * passo + passo / 2}" y="${H - 10}" font-size="11" text-anchor="middle" fill="#6f665d">${esc(String(r).slice(0, Math.max(3, Math.floor(passo / 7))))}</text>`;
   });
   series.forEach((s, j) => o += `<rect x="${P + j * 150}" y="10" width="11" height="11" rx="3" fill="${s.cor}"/><text x="${P + 17 + j * 150}" y="20" font-size="12">${s.nome}</text>`);
-  return `<svg class="g" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${o}</svg>`;
+  return `<svg class="g" viewBox="0 0 ${W} ${H}">${o}</svg>`;
 }
 function graficoLinha(rotulos, v, nome) {
-  const min = Math.min(0, ...v), max = Math.max(1, ...v), W = 1000, H = 240, P = 40;
+  const min = Math.min(0, ...v), max = Math.max(1, ...v), W = largGraf(), H = W < 520 ? 200 : 240, P = W < 520 ? 24 : 40;
   const x = i => v.length === 1 ? W / 2 : P + i * (W - 2 * P) / (v.length - 1);
   const y = n => H - 34 - (n - min) / (max - min) * (H - 72);
-  const cada = Math.ceil(v.length / 12);
+  const cada = Math.ceil(v.length / Math.max(3, Math.floor(W / 90)));
   let o = `<line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="#e4d9cc"/><text x="${P}" y="18" font-size="12">${nome}</text>`;
   o += `<polyline fill="none" stroke="#141414" stroke-width="2" points="${v.map((n, i) => x(i) + ',' + y(n)).join(' ')}"/>`;
   v.forEach((n, i) => {
     o += `<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="${n < 0 ? '#9f1f15' : '#141414'}"><title>${esc(rotulos[i])}: ${fmt(n, 1)}</title></circle>`;
     if (i % cada === 0) o += `<text x="${x(i)}" y="${H - 10}" font-size="11" text-anchor="middle" fill="#6f665d">${esc(rotulos[i])}</text>`;
   });
-  return `<svg class="g" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${o}</svg>`;
+  return `<svg class="g" viewBox="0 0 ${W} ${H}">${o}</svg>`;
 }
 
 // Rotas
@@ -128,3 +130,15 @@ function abas(lista, atual, aoTrocar) {
   return `<div class="abas">${lista.map(([k, t]) => `<button class="${k === atual ? 'on' : ''}" onclick="_aba('${k}')">${t}</button>`).join('')}</div>`;
 }
 window.addEventListener('hashchange', render);
+
+// gráficos nascem na largura da tela: ao girar o celular ou redimensionar, redesenha
+let _largTela = innerWidth, _largT;
+addEventListener('resize', () => {
+  clearTimeout(_largT);
+  _largT = setTimeout(() => {
+    if (Math.abs(innerWidth - _largTela) < 40 || !EU || !/^#(financeiro|comercial|maquina|fabrica)/.test(location.hash)) return;
+    _largTela = innerWidth;
+    if ($('#dlg').open || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+    render();
+  }, 250);
+});
