@@ -108,9 +108,24 @@ async function enviar() {
     for (const id of lote) delete espelho[id];
   }
 }
+const quando = t => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+// confere a cada rodada se o acesso continua valendo e se o gestor mudou as telas da pessoa
+async function verificarAcesso() {
+  const { data, error } = await sb.from('poli_membros').select('nome,perfil,ativo,telas,bloqueado_ate').eq('user_id', EU.user_id).maybeSingle();
+  if (error || !data) return true;
+  const susp = data.bloqueado_ate && new Date(data.bloqueado_ate) > new Date();
+  if (!data.ativo || susp) {
+    await sb.auth.signOut({ scope: 'local' }); EU = null;
+    telaLogin(false, susp ? 'O seu acesso foi suspenso até ' + quando(data.bloqueado_ate) + '. Fale com o gestor.' : 'O seu acesso foi encerrado. Fale com o gestor.');
+    return false;
+  }
+  EU.nome = data.nome; EU.perfil = data.perfil; EU.telas = data.telas;
+  return true;
+}
 async function atualizarDaNuvem() {
   if (!EU || document.hidden || Fila.arrastando || $('#dlg').open || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
   fila = fila.then(async () => {
+    if (!(await verificarAcesso())) return;
     await carregar();
     if (!$('#dlg').open && !Fila.arrastando && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) render();
   }).catch(() => { });
@@ -150,9 +165,10 @@ function telaLogin(primeiro = false, aviso = '') {
 async function entrar() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return telaLogin();
-  const { data, error } = await sb.from('poli_membros').select('nome,perfil,user_id').eq('user_id', session.user.id).eq('ativo', true).maybeSingle();
+  const { data, error } = await sb.from('poli_membros').select('nome,perfil,user_id,telas,bloqueado_ate').eq('user_id', session.user.id).eq('ativo', true).maybeSingle();
   if (error) return telaLogin(false, 'Não consegui conectar. Tente de novo.');
   if (!data) { await sb.auth.signOut({ scope: 'local' }); return telaLogin(false, 'Este login não tem acesso à Torre da Poliona. Peça o acesso ao gestor.'); }
+  if (data.bloqueado_ate && new Date(data.bloqueado_ate) > new Date()) { await sb.auth.signOut({ scope: 'local' }); return telaLogin(false, 'O seu acesso está suspenso até ' + quando(data.bloqueado_ate) + '. Fale com o gestor.'); }
   try { await carregar(); } catch (e) { return telaLogin(false, 'Não consegui carregar os dados. Tente de novo.'); }
   EU = { ...data, email: session.user.email };
   if (EU.perfil === 'financeiro' && Fin.aba === 'comercial') Fin.aba = 'fluxo';
@@ -188,18 +204,120 @@ async function mudarAcesso(i, ativo, perfil) {
   if (error) toast(error.message);
   render();
 }
+const indice = dias => Math.min(100, Math.round((dias || 0) / 22 * 100));
+const tempoDe = min => !min ? '0 min' : min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + (min % 60 ? (min % 60) + ' min' : '');
+const NOME_TELA = Object.fromEntries([...MENU, ...ENGRENAGEM]);
+const suspenso = p => p.bloqueado_ate && new Date(p.bloqueado_ate) > new Date();
+function situacao(p) {
+  return suspenso(p) ? `<span class="tag er">suspenso até ${quando(p.bloqueado_ate)}</span>` : !p.ativo ? '<span class="tag er">sem acesso</span>'
+    : p.user_id ? '<span class="tag ok">ativo</span>' : '<span class="tag al">falta criar a senha</span>';
+}
+// números de uso: o mesmo bloco serve ao gestor (ficha de cada pessoa) e à própria pessoa (Minha conta)
+function blocoNumeros(n) {
+  const ind = indice(n.dias30), max = Math.max(1, ...(n.telas || []).map(t => t.n));
+  const dias = new Set((n.dias || []).map(d => String(d)));
+  const faixa = Array.from({ length: 30 }, (_, k) => { const d = new Date(Date.now() - (29 - k) * 864e5), iso = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); return `<i class="${dias.has(iso) ? 'on' : ''}" title="${dBR(iso)}"></i>`; }).join('');
+  return `<div class="kpis nums">
+      <div><b>${n.acessos || 0}</b><span>acessos</span></div>
+      <div><b>${n.dias30 || 0}</b><span>dias de uso em 30 dias</span></div>
+      <div><b>${ind}%</b><span>índice de uso</span></div>
+      <div><b>${tempoDe(n.minutos)}</b><span>tempo na Torre</span></div>
+      <div><b>${n.ultimo ? quando(n.ultimo) : '—'}</b><span>última entrada</span></div></div>
+    <p class="nota">Índice de uso = dias com uso nos últimos 30 dias ÷ 22 dias úteis. Cada risco abaixo é um dia.</p>
+    <div class="faixa30">${faixa}</div>
+    ${(n.telas || []).length ? `<h2>Telas mais usadas</h2><div class="barras">${n.telas.map(t => `<div><span>${esc(NOME_TELA[t.tela] || t.tela)}</span><i style="width:${Math.round(t.n / max * 100)}%"></i><b>${t.n}</b></div>`).join('')}</div>` : '<p class="nota">Ainda não há uso registrado.</p>'}`;
+}
+let FICHA = null;
+async function abrirPessoa(i) {
+  const p = PESSOAS[i];
+  if (p.user_id && p.user_id === EU.user_id) { location.hash = '#conta'; return; }
+  FICHA = i;
+  const d = $('#dlg');
+  d.innerHTML = `<form method="dialog" class="ficha"><h1>${esc(p.nome)}</h1><div class="vazio">Carregando…</div></form>`;
+  d.showModal();
+  const { data: n, error } = p.user_id ? await sb.rpc('poli_numeros', { p_user: p.user_id }) : { data: { acessos: 0, dias30: 0, minutos: 0, telas: [], dias: [] } };
+  if (error) { d.querySelector('.vazio').textContent = error.message; return; }
+  const base = (PERFIS[p.perfil] || []).filter(k => !['apresentacao', 'sugestoes', 'pessoas', 'uso'].includes(k));
+  const marcadas = p.telas || base;
+  d.innerHTML = `<form method="dialog" class="ficha">
+    <h1>${esc(p.nome)}</h1>
+    <p class="nota">${esc(p.email)} · ${NOME_PERFIL[p.perfil]} · ${situacao(p)}</p>
+    ${blocoNumeros(n)}
+    <h2>O que ${esc(p.nome.split(' ')[0])} pode ver</h2>
+    <p class="nota">Apresentação e Sugestões ficam sempre liberadas. ${p.telas ? 'Telas ajustadas para esta pessoa.' : 'Hoje vale o padrão do perfil.'}</p>
+    <div class="telas">${base.map(k => `<label><input type="checkbox" value="${k}" ${marcadas.includes(k) ? 'checked' : ''}> ${NOME_TELA[k] || k}</label>`).join('')}</div>
+    <div class="acoes"><button type="button" class="s" onclick="salvarTelas(${i})">Salvar telas</button>${p.telas ? `<button type="button" class="x" onclick="salvarTelas(${i},true)">Voltar ao padrão do perfil</button>` : ''}</div>
+    <h2>Acesso</h2>
+    <div class="acoes">
+      <label class="c">Perfil<select id="fPerfil" onchange="mudarAcesso(${i},${p.ativo},this.value);$('#dlg').close()">${Object.entries(NOME_PERFIL).map(([k, t]) => `<option value="${k}" ${k === p.perfil ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <button type="button" class="s" onclick="$('#dlg').close();gerarCodigo(PESSOAS[${i}].email,PESSOAS[${i}].nome,PESSOAS[${i}].perfil)">Resetar a senha (gerar código novo)</button>
+    </div>
+    <div class="acoes">
+      ${suspenso(p) ? `<button type="button" class="s" onclick="suspender(${i},0)">Liberar agora</button>` : `<label class="c">Suspender por<select id="fSusp"><option value="1">1 dia</option><option value="7">7 dias</option><option value="30">30 dias</option></select></label><button type="button" class="s" onclick="suspender(${i},+$('#fSusp').value)">Suspender</button>`}
+      ${p.ativo ? `<button type="button" class="x" onclick="if(confirm('Encerrar o acesso de ${esc(p.nome).replace(/'/g, '')}?'))mudarAcesso(${i},false);$('#dlg').close()">Encerrar o acesso</button>` : `<button type="button" class="s" onclick="mudarAcesso(${i},true);$('#dlg').close()">Reativar o acesso</button>`}
+    </div>
+    <div class="rod"><button class="b">Fechar</button></div></form>`;
+}
+async function salvarTelas(i, padrao) {
+  const p = PESSOAS[i];
+  const marc = padrao ? null : [...$('#dlg').querySelectorAll('.telas input:checked')].map(x => x.value);
+  const { error } = await sb.rpc('poli_definir_telas', { p_id: p.id, p_telas: marc });
+  if (error) return toast(error.message);
+  toast(padrao ? 'Voltou ao padrão do perfil.' : 'Telas salvas. A pessoa vê a mudança em até 15 segundos.');
+  $('#dlg').close(); render();
+}
+async function suspender(i, dias) {
+  const p = PESSOAS[i];
+  const ate = dias ? new Date(Date.now() + dias * 864e5).toISOString() : null;
+  const { error } = await sb.rpc('poli_bloquear', { p_id: p.id, p_ate: ate });
+  if (error) return toast(error.message);
+  toast(dias ? `Acesso suspenso por ${dias} dia(s).` : 'Acesso liberado.');
+  $('#dlg').close(); render();
+}
 TELAS.pessoas = async el => {
   el.innerHTML = '<div class="vazio">Carregando…</div>';
-  const { data, error } = await sb.from('poli_membros').select('id,email,nome,perfil,ativo,user_id').order('criado_em');
+  const { data, error } = await sb.rpc('poli_gestao');
   if (location.hash !== '#pessoas') return;
   if (error) { el.innerHTML = `<div class="aviso">${esc(error.message)}</div>`; return; }
   PESSOAS = data;
-  el.innerHTML = `<div class="barra"><button class="b" onclick="convidar()">+ Dar acesso a uma pessoa</button></div>` +
-    tabela(['Nome', 'E-mail', 'O que faz', 'Situação', ''], data.map((p, i) => {
-      const eu = p.user_id === EU.user_id;
-      return [esc(p.nome), esc(p.email),
-        eu ? NOME_PERFIL[p.perfil] : `<select onchange="mudarAcesso(${i},${p.ativo},this.value)">${Object.entries(NOME_PERFIL).map(([k, t]) => `<option value="${k}" ${k === p.perfil ? 'selected' : ''}>${t}</option>`).join('')}</select>`,
-        !p.ativo ? '<span class="tag er">sem acesso</span>' : p.user_id ? '<span class="tag ok">ativo</span>' : '<span class="tag al">falta criar a senha</span>',
-        eu ? 'você' : `<button class="x" onclick="gerarCodigo(PESSOAS[${i}].email,PESSOAS[${i}].nome,PESSOAS[${i}].perfil)">gerar código novo</button><button class="x" onclick="mudarAcesso(${i},${!p.ativo})">${p.ativo ? 'tirar acesso' : 'devolver acesso'}</button>`];
-    }));
+  el.innerHTML = topo('Gestão de acessos', 'Quem entra, o que vê e como usa') +
+    `<div class="barra"><button class="b" onclick="convidar()">+ Dar acesso a uma pessoa</button></div>` +
+    tabela(['Nome', 'E-mail', 'O que faz', 'Situação', 'Última entrada', 'Uso em 30 dias', 'Acessos'], data.map((p, i) => [
+      `<button class="x nome" onclick="abrirPessoa(${i})">${esc(p.nome)}</button>`, esc(p.email), NOME_PERFIL[p.perfil], situacao(p),
+      p.ultimo ? quando(p.ultimo) : '—',
+      `<span class="uso30"><i style="width:${indice(p.dias30)}%"></i></span> ${p.dias30} d · ${indice(p.dias30)}%`, String(p.acessos)]));
+};
+
+// ---------- Minha conta (todo perfil): ver os próprios números, mudar o nome e a senha ----------
+TELAS.conta = async el => {
+  el.innerHTML = '<div class="vazio">Carregando…</div>';
+  const { data: n, error } = await sb.rpc('poli_numeros', { p_user: EU.user_id });
+  if (location.hash !== '#conta') return;
+  if (error) { el.innerHTML = `<div class="aviso">${esc(error.message)}</div>`; return; }
+  el.innerHTML = topo('Minha conta', esc(EU.nome)) + `
+    <div class="duas">
+      <form class="cartao" id="fNome"><h2>Como quer ser chamado</h2>
+        <label class="c">Nome no sistema<input name="nome" value="${esc(EU.nome)}" maxlength="40" required></label>
+        <p class="nota">E-mail: ${esc(EU.email)} · ${NOME_PERFIL[EU.perfil]}. O e-mail e o perfil só o gestor muda.</p>
+        <button class="b">Salvar nome</button></form>
+      <form class="cartao" id="fSenha"><h2>Trocar a senha</h2>
+        <label class="c">Nova senha (8 caracteres ou mais)<input name="s1" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label class="c">Repita a nova senha<input name="s2" type="password" minlength="8" required autocomplete="new-password"></label>
+        <button class="b">Trocar a senha</button></form>
+    </div>
+    <h2>Os meus números</h2>${blocoNumeros(n)}`;
+  $('#fNome').onsubmit = async ev => {
+    ev.preventDefault();
+    const { error } = await sb.rpc('poli_meu_nome', { p_nome: ev.target.nome.value });
+    if (error) return toast(error.message);
+    EU.nome = ev.target.nome.value.trim().replace(/\s+/g, ' '); toast('Nome salvo.'); render();
+  };
+  $('#fSenha').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = ev.target;
+    if (f.s1.value !== f.s2.value) return toast('As duas senhas não são iguais.');
+    const { error } = await sb.auth.updateUser({ password: f.s1.value });
+    if (error) return toast(/same|different/i.test(error.message) ? 'Escolha uma senha diferente da atual.' : 'Não consegui trocar a senha: ' + error.message);
+    f.reset(); toast('Senha trocada.');
+  };
 };

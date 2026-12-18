@@ -107,10 +107,11 @@ function graficoLinha(rotulos, v, nome) {
 const TELAS = {}, MENU = [
   ['apresentacao', 'Apresentação'], ['fabrica', 'Fábrica'], ['pedidos', 'Pedidos'], ['maquina', 'Minha máquina'],
   ['financeiro', 'Caixa e Lucro'], ['analytics', 'Analytics'], ['sugestoes', 'Sugestões']
-], ENGRENAGEM = [['relatorios', 'Relatórios'], ['dados', 'Dados e Trello'], ['pessoas', 'Pessoas'], ['uso', 'Uso da Torre']];
+], ENGRENAGEM = [['conta', 'Minha conta'], ['relatorios', 'Relatórios'], ['dados', 'Dados e Trello'], ['pessoas', 'Pessoas'], ['uso', 'Uso da Torre']];
 function render() {
   if (!EU) return;
-  const pode = PERFIS[EU.perfil];
+  // "telas" ajustadas pelo gestor só podem tirar telas do perfil, nunca acrescentar
+  const pode = [...PERFIS[EU.perfil].filter(k => !EU.telas || ['apresentacao', 'sugestoes', 'pessoas', 'uso'].includes(k) || EU.telas.includes(k)), 'conta'];
   const rota = location.hash.slice(1) || (localStorage.getItem(CHAVE + '-viu') ? pode[1] : 'apresentacao');
   const id = TELAS[rota] && pode.includes(rota) ? rota : pode[1];
   localStorage.setItem(CHAVE + '-viu', '1');
