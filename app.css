@@ -686,7 +686,7 @@ svg.g text{fill:var(--suave)}
 .quebra .tb{overflow-x:visible}
 .quebra table{width:100%;table-layout:fixed}
 .quebra th,.quebra td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
-@media(max-width:700px){.quebra th,.quebra td{padding:6px 8px;font-size:13px}.quebra th:nth-child(3),.quebra td:nth-child(3){width:26%}}
+@media(max-width:700px){.quebra th,.quebra td{padding:6px 8px;font-size:13px}.quebra.curta th:nth-child(3),.quebra.curta td:nth-child(3){width:26%}}
 
 /* ============ v33: quem mexeu em cada ordem ============ */
 .hist{padding:0 14px}
@@ -712,3 +712,13 @@ svg.g text{fill:var(--suave)}
 /* ============ v35 ============ */
 #alerta .trf{margin-left:18px}
 #alerta .trf a{margin-left:6px}
+
+/* ============ v36 ============ */
+@media(max-width:700px){
+  #alerta{font-size:15px;padding:10px 14px}
+  #alerta a{display:inline-flex;align-items:center;min-height:44px}
+  #alerta .trf{flex-basis:100%;margin-left:0}
+  .hoje1,.login .nota,.login label.c{font-size:15px}
+  .quebra:not(.curta) th:nth-child(1),.quebra:not(.curta) td:nth-child(1){width:22%}
+  .quebra:not(.curta) th:nth-child(2),.quebra:not(.curta) td:nth-child(2){width:22%}
+}

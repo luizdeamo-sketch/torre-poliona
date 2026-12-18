@@ -209,7 +209,7 @@ async function gerarCodigo(email, nome, perfil) {
   const { data, error } = await sb.rpc('poli_convidar', { p_email: email, p_nome: nome, p_perfil: perfil });
   if (error) return toast(error.message);
   const link = location.origin + location.pathname + '#convite=' + encodeURIComponent(email) + '~' + data;
-  const msg = `Oi ${nome}! Seu acesso à Torre de Controle - Poliona:\n${link}\nÉ só abrir o link, criar a sua senha (8 caracteres ou mais) e entrar. Se pedir o código, é ${data}. O código vale 7 dias.`;
+  const msg = `Oi ${nome}! Seu acesso à Torre de Controle - Poliona:\n${link}\nÉ só abrir o link, criar a sua senha (8 caracteres ou mais) e entrar. Se pedir o código, é ${data}. O código vale 7 dias. Se um dia esquecer a senha, peça um código novo para mim e use \"Primeiro acesso\".`;
   const d = $('#dlg');
   d.innerHTML = `<form method="dialog"><h1>Mande esta mensagem para ${esc(nome)}</h1><textarea rows="7" style="width:100%" readonly>${esc(msg)}</textarea><p class="nota">O link já leva o e-mail e o código. Ele aparece só agora: se perder, gere outro na lista de pessoas.</p><div class="rod"><button class="b">Fechar</button></div></form>`;
   d.showModal();
