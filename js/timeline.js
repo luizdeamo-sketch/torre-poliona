@@ -78,6 +78,31 @@ function respostaCliente(p) {
 }
 
 const TL = { n: 120 };
+// ---------- Quem mexeu em cada ordem (histórico gravado pelo banco; ninguém consegue apagá-lo pela tela) ----------
+const HIST = {};
+const CAMPO = { status: 'situação', data: 'dia programado', maquina: 'máquina', bobinas: 'bobinas', cliente: 'cliente', produto: 'produto', pedido: 'pedido', largura: 'largura', comprimento: 'comprimento', kgBoa: 'kg bons', refugo: 'refugo', agendado: 'dia combinado', etiqueta: 'etiqueta', dataFim: 'dia pronto', feitoPor: 'feito por' };
+const VALOR = v => v === null || v === undefined || v === '' ? 'vazio' : /^\d{4}-\d\d-\d\d$/.test(v) ? dBR(v) : String(v);
+const rotOrdem = id => { const o = DB.itens.find(x => x.id === id); return o ? `${o.produto || ''}`.replace('Lona ', '') : 'ordem'; };
+function histHtml(rows) {
+  if (!rows) return '<p class="nota">Carregando quem mexeu neste pedido…</p>';
+  if (!rows.length) return '<p class="nota">Ninguém mexeu neste pedido desde que o histórico começou (18/12/2026).</p>';
+  const u = rows[0];
+  return `<details class="histl"><summary><b>Última alteração:</b> ${esc(u.nome)}, ${quando(u.em)} <span>· ver quem mexeu</span></summary><ul>${rows.map(r => {
+    const campos = Object.entries(r.mudou || {});
+    const que = r.acao === 'apagou' ? 'apagou a ordem' : r.acao === 'criou' ? 'criou a ordem'
+      : campos.slice(0, 3).map(([k, v]) => `${CAMPO[k] || k}: ${esc(VALOR(v[0]))} → ${esc(VALOR(v[1]))}`).join('; ') + (campos.length > 3 ? ` e mais ${campos.length - 3}` : '');
+    return `<li><span>${quando(r.em)}</span> <b>${esc(r.nome)}</b> · ${esc(rotOrdem(r.item))} · ${que}</li>`;
+  }).join('')}</ul></details>`;
+}
+async function quemApagou() {
+  const d = $('#dlg');
+  d.innerHTML = '<form method="dialog"><h1>Ordens apagadas</h1><div class="vazio">Carregando…</div></form>';
+  d.showModal();
+  const { data, error } = await sb.from('poli_historico').select('em,nome,mudou').eq('acao', 'apagou').order('em', { ascending: false }).limit(50);
+  if (error) { d.querySelector('.vazio').textContent = error.message; return; }
+  d.innerHTML = `<form method="dialog"><h1>Ordens apagadas</h1><p class="nota">As últimas 50. O histórico começou em 18/12/2026.</p>${tabela(['Quando', 'Quem apagou', 'Cliente', 'Pedido', 'Produto'], data.map(r => [quando(r.em), esc(r.nome), esc(r.mudou.cliente || '—'), esc(r.mudou.pedido || '—'), esc(String(r.mudou.produto || '').replace('Lona ', ''))]), 'Nenhuma ordem foi apagada desde que o histórico começou.')}<div class="rod"><button class="b">Fechar</button></div></form>`;
+}
+
 TELAS.pedidos = el => {
   const h = hoje(), q = Fila.pedBusca.toLowerCase().trim(), todos = montarPedidos();
   const seg = somaDias(h, -((new Date(h + 'T12:00').getDay() + 6) % 7)), dom = somaDias(seg, 6), dom2 = somaDias(seg, 13);
@@ -135,7 +160,7 @@ TELAS.pedidos = el => {
       ${p.abertas.length ? '<button class="s" data-tudo>Tudo pronto</button>' : ''}
       ${!p.ab && !p.entregue ? '<button class="b" data-entregue>Entregue hoje</button>' : ''}
       ${prog && p.abertas.length ? `<label>Passar tudo para<input type="date" data-mover></label><label>Cliente agendou para<input type="date" data-agendar value="${esc(p.ag)}"></label>` : ''}
-    </div>${[...p.itens].sort((a, b) => (a.data || '9').localeCompare(b.data || '9')).map(linhaOrdem).join('')}` : ''}</details>`;
+    </div><div class="hist" data-hist="${esc(p.itens.map(i => i.id).join(','))}">${histHtml(HIST[p.num]?.rows)}</div>${[...p.itens].sort((a, b) => (a.data || '9').localeCompare(b.data || '9')).map(linhaOrdem).join('')}` : ''}</details>`;
   };
   let semanas = '';
   for (let k = 0; k < 8; k++) { const d = somaDias(ini, k * 7); semanas += `<span class="${d === seg ? 'on' : ''}">${dBR(d).slice(0, 5)}</span>`; }
@@ -144,6 +169,7 @@ TELAS.pedidos = el => {
     <div class="chips">${F.map(chip).join('')}</div>
     <div class="barra acao"><input type="search" id="pBusca" placeholder="Buscar cliente, nº do pedido ou medida" value="${esc(Fila.pedBusca)}" aria-label="Buscar">
       <button class="s" onclick="location.hash='comercial'">Análises</button>
+      <button class="s" onclick="quemApagou()">Ordens apagadas</button>
       ${prog ? '<button class="b" data-novo>+ Pedido</button>' : ''}</div>
     ${lista.length ? `<p class="tl-leg"><i class="b"></i>em produção <i class="b r"></i>passa do dia programado ou combinado <i class="u"></i>dia que o cliente quer <i class="sq"></i>ordem programada <i class="sq ok"></i>ordem pronta. A data "sai" é uma previsão pelo ritmo de cada máquina.</p><div class="tl"><div class="tl-eixo"><span class="cab">Cliente · pedido · total</span><span class="sem">${semanas}</span><span class="cab d">Previsão</span></div>
       ${lista.slice(0, TL.n).map(linha).join('')}</div>
@@ -154,6 +180,14 @@ TELAS.pedidos = el => {
   on('[data-mais]', x => x.onclick = () => { TL.n += 120; render(); });
   on('[data-novo]', x => x.onclick = novoPedido);
   on('details.tlp > summary', x => x.onclick = ev => { ev.preventDefault(); const n = x.parentElement.dataset.num; Fila.aberto = Fila.aberto === n ? '' : n; render(); });
+  on('.hist', async x => {
+    const num = x.closest('details').dataset.num;
+    if (HIST[num] && Date.now() - HIST[num].t < 60e3) return;
+    const { data, error } = await sb.from('poli_historico').select('em,nome,item,acao,mudou').in('item', x.dataset.hist.split(',')).order('em', { ascending: false }).limit(15);
+    if (error) return;
+    HIST[num] = { t: Date.now(), rows: data };
+    if (x.isConnected) x.innerHTML = histHtml(data);
+  });
   on('[data-abrir]', x => x.onclick = () => abrirFicha(x.dataset.abrir));
   on('[data-baixa]', x => x.onclick = () => darBaixa(x.dataset.baixa));
   on('[data-cortado]', x => x.onclick = () => cortado(x.dataset.cortado));

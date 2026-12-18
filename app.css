@@ -687,3 +687,13 @@ svg.g text{fill:var(--suave)}
 .quebra table{width:100%;table-layout:fixed}
 .quebra th,.quebra td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
 @media(max-width:700px){.quebra th,.quebra td{padding:6px 8px;font-size:13px}.quebra th:nth-child(3),.quebra td:nth-child(3){width:26%}}
+
+/* ============ v33: quem mexeu em cada ordem ============ */
+.hist{padding:0 14px}
+.hist .nota{margin:6px 0}
+.histl{border:0;margin:6px 0 4px;font-size:13px}
+.histl summary{cursor:pointer;padding:4px 0}
+.histl summary span{color:var(--suave)}
+.histl ul{margin:4px 0 6px;padding:0;list-style:none;display:grid;gap:3px}
+.histl li{font-size:12.5px;color:var(--preto);overflow-wrap:anywhere}
+.histl li span{font-family:var(--mono);color:var(--suave)}
