@@ -159,7 +159,7 @@ TELAS.pedidos = el => {
       <button class="s" data-copiar>Copiar resposta para o cliente</button>
       ${p.abertas.length ? '<button class="s" data-tudo>Tudo pronto</button>' : ''}
       ${!p.ab && !p.entregue ? '<button class="b" data-entregue>Entregue hoje</button>' : ''}
-      ${prog && p.abertas.length ? `<label>Passar tudo para<input type="date" data-mover></label><label>Cliente agendou para<input type="date" data-agendar value="${esc(p.ag)}"></label>` : ''}
+      ${prog && p.abertas.length ? `<label>Passar tudo para<input type="date" data-mover></label><label>Cliente agendou para<input type="date" data-agendar value="${esc(p.ag)}"></label>${PILOTO ? `<p class="nota">${AVISO_TRELLO}</p>` : ''}` : ''}
     </div><div class="hist" data-hist="${esc(p.itens.map(i => i.id).join(','))}">${histHtml(HIST[p.num]?.rows)}</div>${[...p.itens].sort((a, b) => (a.data || '9').localeCompare(b.data || '9')).map(linhaOrdem).join('')}` : ''}</details>`;
   };
   let semanas = '';

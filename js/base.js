@@ -103,6 +103,10 @@ function graficoLinha(rotulos, v, nome) {
   return `<svg class="g" viewBox="0 0 ${W} ${H}">${o}</svg>`;
 }
 
+// Fase piloto: o Trello é o oficial. Ao virar oficial, passar PILOTO para false.
+const PILOTO = true, AVISO_TRELLO = 'Fase piloto: se o cartão mudar no Trello, vale a data de lá.';
+const FORA_DO_PILOTO = ['maquina', 'financeiro', 'analytics', 'relatorios'];
+
 // Rotas
 const TELAS = {}, MENU = [
   ['apresentacao', 'Apresentação'], ['fabrica', 'Fábrica'], ['pedidos', 'Pedidos'], ['maquina', 'Minha máquina'],
@@ -118,12 +122,12 @@ function render() {
   localStorage.setItem(CHAVE + '-viu', '1');
   const nv = k => k === 'sugestoes' && typeof respostasNovas === 'function' && respostasNovas() ? ` <i class="cont">${respostasNovas()}</i>` : '';
   const link = ([k, t]) => `<a href="#${k}" class="${k === id ? 'on' : ''}">${t}${nv(k)}</a>`;
-  // gestor novo vê o essencial: Caixa e Lucro e Analytics aparecem depois de 7 dias de uso, ou quando ele pedir em "Mostrar todas as telas"
-  if (!localStorage.getItem(CHAVE + '-desde')) localStorage.setItem(CHAVE + '-desde', Date.now());
-  const enxuto = EU.perfil === 'gestor' && !EU.telas && !localStorage.getItem(CHAVE + '-menu-todo') && Date.now() - +localStorage.getItem(CHAVE + '-desde') < 7 * 864e5;
-  const ordem = MENU.filter(([k]) => pode.includes(k) && !(enxuto && ['financeiro', 'analytics'].includes(k))).sort((x, y) => pode.indexOf(x[0]) - pode.indexOf(y[0]));
+  // no piloto, gestor e PCP veem o essencial; o resto fica em "Mostrar todas as telas"
+  const enxuto = PILOTO && ['gestor', 'pcp'].includes(EU.perfil) && !EU.telas && !localStorage.getItem(CHAVE + '-menu-todo');
+  const some = k => enxuto && FORA_DO_PILOTO.includes(k);
+  const ordem = MENU.filter(([k]) => pode.includes(k) && !some(k)).sort((x, y) => pode.indexOf(x[0]) - pode.indexOf(y[0]));
   $('#menu').innerHTML = ordem.map(link).join('') +
-    `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k)).map(link).join('')}${enxuto ? '<a href="javascript:localStorage.setItem(CHAVE+\'-menu-todo\',\'1\');render()">Mostrar todas as telas</a>' : ''}<a href="javascript:sair()">Sair</a></div></details>`;
+    `<details class="conta"><summary aria-label="Conta e ajustes">${esc((EU.nome || '?').trim().charAt(0).toUpperCase())}</summary><div>${ENGRENAGEM.filter(([k]) => pode.includes(k) && !some(k)).map(link).join('')}${enxuto ? '<a href="javascript:localStorage.setItem(CHAVE+\'-menu-todo\',\'1\');render()">Mostrar todas as telas</a>' : ''}<a href="javascript:sair()">Sair</a></div></details>`;
   TELAS[id]($('#tela'));
   if (id === 'maquina' && !localStorage.getItem(CHAVE + '-dica')) {
     $('#tela').insertAdjacentHTML('afterbegin', '<div class="dica"><span>Toque em <b>Começar</b> quando a ordem entrar na máquina e em <b>Pronta</b> quando terminar.</span><button class="x" onclick="localStorage.setItem(CHAVE+\'-dica\',\'1\');this.parentNode.remove()">Entendi</button></div>');

@@ -77,8 +77,10 @@ function moverPara(id, maq, data, antesDe) {
   const k = antesDe ? col.findIndex(x => x.id === antesDe) : -1;
   if (k < 0) i.pos = proxPos(maq, data);
   else i.pos = ((k ? (col[k - 1].pos ?? 0) : 0) + (col[k].pos ?? 2048)) / 2;
+  const mudouDia = (i.data || '') !== data;
   i.maquina = maq; i.data = data;
   salvar(); render();
+  if (PILOTO && mudouDia && i.status === 'entrar') toast(AVISO_TRELLO);
 }
 function darBaixa(id) {
   const i = acharItem(id), d = $('#dlg'), k = kgProg(i);
@@ -116,7 +118,7 @@ function abrirFicha(id) {
     <div>${esc(i.cliente || 'sem cliente')}${i.bobinas ? ` · ${fmt(i.bobinas)} bobinas` : ''} · ${kg(kgProg(i))}</div>
     ${tituloDescontado(i) ? '<div class="aviso">Título já descontado com a Gold: este pedido tem de ser entregue.</div>' : ''}
     ${i.obs ? `<p class="nota">${esc(i.obs)}</p>` : ''}
-    ${prog && aberta(i) ? `<h2>Passar para</h2><div class="opc">${opcoes}<label class="c">Outro dia<input type="date" value="${esc(i.data || '')}"></label></div>` : ''}
+    ${prog && aberta(i) ? `<h2>Passar para</h2><div class="opc">${opcoes}<label class="c">Outro dia<input type="date" value="${esc(i.data || '')}"></label></div>${PILOTO && i.status === 'entrar' ? `<p class="nota">${AVISO_TRELLO}</p>` : ''}` : ''}
     ${prog && aberta(i) ? `<h2>O cliente agendou para receber em</h2><div class="opc"><label class="c"><input type="date" data-agenda value="${esc(dataAgendada(i))}" aria-label="Dia em que o cliente quer receber"></label>${dataAgendada(i) ? '<button data-ac="semagenda">Não é agendado</button>' : ''}</div>` : ''}
     ${prog ? `<h2>Etiqueta</h2><div class="opc">${ETIQUETAS.map(e => `<button data-etq="${esc(e)}" class="${(i.etiqueta || '') === e ? 'on' : ''}">${e ? `<i style="background:${COR_ETQ[e]}"></i>${esc(e)}` : 'Sem etiqueta'}</button>`).join('')}</div>` : ''}
     <h2>Produção</h2><div class="opc">
@@ -132,7 +134,7 @@ function abrirFicha(id) {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.etq !== undefined) { i.etiqueta = b.dataset.etq; salvar(); abrirFicha(id); render(); return; }
     d.close();
-    if (b.dataset.dia) { moverPara(id, i.maquina, b.dataset.dia); return toast('Programada para ' + dCurto(b.dataset.dia)); }
+    if (b.dataset.dia) { moverPara(id, i.maquina, b.dataset.dia); return toast('Programada para ' + dCurto(b.dataset.dia) + (PILOTO && i.status === 'entrar' ? '. ' + AVISO_TRELLO : '')); }
     ({
       comecar: () => comecar(id), apontar: () => apontar(id), baixa: () => darBaixa(id), cortado: () => cortado(id),
       semagenda: () => { i.agendado = ''; salvar(); render(); toast('Voltou para a fila.'); },
@@ -231,6 +233,7 @@ function maquinaParou() {
       <label class="c">Dias parada<input type="number" id="paN" min="1" max="30" value="1"></label>
     </div>
     <div id="paPrev"></div>
+    ${PILOTO ? `<p class="nota">${AVISO_TRELLO}</p>` : ''}
     <div class="rod"><button class="s" data-fechar>Cancelar</button><button class="b" id="paOk">Parar e empurrar a fila</button></div></div>`;
   const plano = () => {
     const m = $('#paM').value, ini = $('#paD').value || h, n = Math.min(30, Math.max(1, +$('#paN').value || 1));
